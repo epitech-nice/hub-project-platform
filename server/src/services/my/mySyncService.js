@@ -338,7 +338,6 @@ async function ensureEvent(project, client) {
     const { start, end } = eventWindow(project);
     id = (await client.createEvent({
       activityInstanceId: project.mySync.activityId,
-      title: activityName(project),
       startDate: start.toISOString(),
       endDate: end.toISOString(),
     })).id;

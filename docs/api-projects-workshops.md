@@ -202,7 +202,7 @@ Envoie un projet terminé sur my.epitech.eu (admin uniquement) : création de l'
 
 **Étapes** (chaque appel réussi est enregistré avant de passer au suivant) :
 1. Activité `Projet HUB - <nom du projet>` sur l'unité Hub de my. Si aucune n'est enregistrée sur le projet, le Hub cherche d'abord sur my une activité de ce nom dont la description contient l'URL admin du projet (cas d'une création réussie sur my mais dont la réponse n'est pas arrivée) : une seule trouvée = réutilisée, plusieurs = arrêt en erreur sans rien créer
-2. Session de 30 minutes à `defenseDate` (même principe : une session déjà présente dans l'activité est réutilisée, plusieurs = arrêt en erreur)
+2. Session de 30 minutes à `defenseDate`, dans la salle `MY_EVENT_ROOM_ID` (309 - Pédagogie) pour qu'elle apparaisse au calendrier, sans titre propre (même principe : une session déjà présente dans l'activité est réutilisée, plusieurs = arrêt en erreur)
 3. Pour chaque membre : inscription à la session, puis présence
 4. Pour chaque membre : points = `credits × 4`, ajoutés à la note actuelle du critère Student Engagement. Si la note obtenue dépasserait le maximum `MY_MAX_ENGAGEMENT_MARK` (16 en 2026) ou n'est pas une valeur autorisée de la grille, les points sont refusés pour cet étudiant : rien n'est écrit sur my, la note n'est jamais écrêtée. Après l'écriture, le Hub relit la note sur my et n'enregistre `pointsApplied` que si elle vaut la note visée. La note est laissée non confirmée : le Hub ne confirme ni ne rouvre jamais une évaluation sur my
 

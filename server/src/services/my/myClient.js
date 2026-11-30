@@ -42,6 +42,7 @@ function getConfig() {
     'MY_ENGAGEMENT_ACHIEVEMENT_ID',
     'MY_SCHOOL_YEAR',
     'MY_MAX_ENGAGEMENT_MARK',
+    'MY_EVENT_ROOM_ID',
   ];
   const missing = required.filter((name) => !env[name] || !String(env[name]).trim());
   if (missing.length) {
@@ -53,6 +54,7 @@ function getConfig() {
     achievementId: 'MY_ENGAGEMENT_ACHIEVEMENT_ID',
     schoolYear: 'MY_SCHOOL_YEAR',
     maxMark: 'MY_MAX_ENGAGEMENT_MARK',
+    roomId: 'MY_EVENT_ROOM_ID',
   };
   const config = {
     baseUrl: (env.MY_API_URL || DEFAULT_BASE_URL).replace(/\/+$/, ''),
@@ -131,11 +133,14 @@ async function createActivity({ name, description, startDate, endDate, duration 
   return { id: requireId(data, 'createActivity') };
 }
 
-async function createEvent({ activityInstanceId, title, startDate, endDate }) {
+// Titre vide : my reprend le nom de l'activite (comme les sessions creees a la main).
+// La salle rattache la session au calendrier.
+async function createEvent({ activityInstanceId, startDate, endDate }) {
+  const { roomId } = getConfig();
   const data = await call('createEvent', {
     method: 'POST',
     path: '/events',
-    data: { activityInstanceId, title, startDate, endDate },
+    data: { activityInstanceId, title: '', startDate, endDate, roomIds: [roomId] },
   });
   return { id: requireId(data, 'createEvent') };
 }

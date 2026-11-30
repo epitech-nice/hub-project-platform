@@ -135,6 +135,7 @@ Adapter `MONGODB_URI` dans `server/.env` pour pointer vers `localhost:27017`.
 | `MY_ENGAGEMENT_ACHIEVEMENT_ID` | Pour l'envoi sur my | Identifiant du critère dont la note reçoit les points (2026 : `5833`) |
 | `MY_SCHOOL_YEAR` | Pour l'envoi sur my | Année scolaire sur my (2026 : `2026`) |
 | `MY_MAX_ENGAGEMENT_MARK` | Pour l'envoi sur my | Note maximale du critère, au-delà de laquelle les points ne sont pas ajoutés (2026 : `16`) |
+| `MY_EVENT_ROOM_ID` | Pour l'envoi sur my | Identifiant de la salle des soutenances, qui rattache la session au calendrier (309 - Pédagogie : `403`) |
 
 > Les variables `MY_*` (hors `MY_API_URL` et `MY_API_TOKEN`) changent chaque année scolaire : les mettre à jour à la rentrée. Si l'une manque ou n'est pas numérique, `POST /api/projects/:id/sync-my` répond `500` avec la liste des variables concernées.
 
