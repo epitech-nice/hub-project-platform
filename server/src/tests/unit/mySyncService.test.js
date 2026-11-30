@@ -199,7 +199,6 @@ describe('runSync', () => {
     expect(client.createEvent).toHaveBeenCalledTimes(1);
     expect(client.createEvent).toHaveBeenCalledWith(expect.objectContaining({
       activityInstanceId: 4242,
-      title: 'Projet HUB - Chartscope',
       startDate: '2026-11-20T12:00:00.000Z',
       endDate: '2026-11-20T12:30:00.000Z',
     }));

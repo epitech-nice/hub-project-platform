@@ -5,6 +5,7 @@ const my = require('../../services/my/myClient');
 const ENV_KEYS = [
   'MY_API_URL', 'MY_API_TOKEN', 'MY_HUB_UNIT_INSTANCE_ID', 'MY_ENGAGEMENT_PROJECT_ID',
   'MY_ENGAGEMENT_ACHIEVEMENT_ID', 'MY_SCHOOL_YEAR', 'MY_MAX_ENGAGEMENT_MARK',
+  'MY_EVENT_ROOM_ID',
 ];
 const FAKE_TOKEN = 'fake-token-for-tests';
 
@@ -16,6 +17,7 @@ function setEnv() {
   process.env.MY_ENGAGEMENT_ACHIEVEMENT_ID = '5833';
   process.env.MY_SCHOOL_YEAR = '2026';
   process.env.MY_MAX_ENGAGEMENT_MARK = '16';
+  process.env.MY_EVENT_ROOM_ID = '403';
 }
 
 describe('myClient', () => {
@@ -74,13 +76,15 @@ describe('myClient', () => {
   test('createEvent posts to /events', async () => {
     axios.request.mockResolvedValue({ data: { id: 22 } });
     const res = await my.createEvent({
-      activityInstanceId: 11, title: 't', startDate: 's', endDate: 'e',
+      activityInstanceId: 11, startDate: 's', endDate: 'e',
     });
     expect(res).toEqual({ id: 22 });
     const call = lastCall();
     expect(call.method).toBe('POST');
     expect(call.url).toBe('https://my.test/api/events');
-    expect(call.data).toEqual({ activityInstanceId: 11, title: 't', startDate: 's', endDate: 'e' });
+    expect(call.data).toEqual({
+      activityInstanceId: 11, title: '', startDate: 's', endDate: 'e', roomIds: [403],
+    });
   });
 
   test('registerStudent posts the registration', async () => {
@@ -161,7 +165,7 @@ describe('myClient', () => {
       response: { status: 401, data: {} },
     });
     let err;
-    try { await my.createEvent({ activityInstanceId: 1, title: 't', startDate: 's', endDate: 'e' }); } catch (e) { err = e; }
+    try { await my.createEvent({ activityInstanceId: 1, startDate: 's', endDate: 'e' }); } catch (e) { err = e; }
     expect(err).toBeInstanceOf(my.MyApiError);
     expect(err.status).toBe(401);
     expect(err.step).toBe('createEvent');
@@ -187,7 +191,7 @@ describe('myClient', () => {
   test('no function ever calls a URL ending with /confirm', async () => {
     axios.request.mockResolvedValue({ data: { id: 1, assessmentSessionId: 1 } });
     await my.createActivity({ name: 'n', description: 'd', startDate: 's', endDate: 'e', duration: 30 });
-    await my.createEvent({ activityInstanceId: 1, title: 't', startDate: 's', endDate: 'e' });
+    await my.createEvent({ activityInstanceId: 1, startDate: 's', endDate: 'e' });
     await my.registerStudent(1, 'l');
     await my.setPresent(1, 'l');
     await my.findEngagementRegistrationId('l').catch(() => {});
@@ -223,7 +227,7 @@ describe('myClient', () => {
     ])('createEvent with %s rejects with an explicit MyApiError', async (_label, data) => {
       axios.request.mockResolvedValue({ data });
       let err;
-      try { await my.createEvent({ activityInstanceId: 1, title: 't', startDate: 's', endDate: 'e' }); } catch (e) { err = e; }
+      try { await my.createEvent({ activityInstanceId: 1, startDate: 's', endDate: 'e' }); } catch (e) { err = e; }
       expect(err).toBeInstanceOf(my.MyApiError);
       expect(err.step).toBe('createEvent');
       expect(err.message).toBe('Réponse my inattendue, vérifier sur my avant de relancer');
