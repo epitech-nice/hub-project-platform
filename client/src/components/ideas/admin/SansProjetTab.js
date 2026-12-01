@@ -1,7 +1,7 @@
 // components/ideas/admin/SansProjetTab.js
 // Onglet « Sans projet » : étudiants de la promotion importée qui n'ont aucun groupe accepté.
 // Compteurs par statut, tableau, recherche, import CSV et vidage de la liste.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import DataTable from '../../ui/DataTable';
 import TableToolbar from '../../ui/TableToolbar';
@@ -45,7 +45,7 @@ export default function SansProjetTab({ refreshKey = 0 }) {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const fetchRows = async () => {
+  const fetchRows = useCallback(async () => {
     const requestId = ++requestRef.current;
     setLoading(true);
     setError(null);
@@ -64,13 +64,11 @@ export default function SansProjetTab({ refreshKey = 0 }) {
     } finally {
       if (requestId === requestRef.current) setLoading(false);
     }
-  };
+  }, [get, q]);
 
   useEffect(() => {
     fetchRows();
-    // get n'est pas mémorisé : fetchRows l'utilise sans être une dépendance
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, refreshKey]);
+  }, [fetchRows, refreshKey]);
 
   const closeClear = () => {
     if (!clearing) setClearOpen(false);

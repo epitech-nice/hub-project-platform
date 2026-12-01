@@ -1,5 +1,5 @@
 // pages/idees/nouvelle.js — soumission d'une idée (création puis dépôt du deck et du logo)
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -41,12 +41,7 @@ export default function NewIdea() {
     if (!authLoading && !isAuthenticated) router.push('/');
   }, [isAuthenticated, authLoading, router]);
 
-  useEffect(() => {
-    if (isAuthenticated) fetchSettings();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated]);
-
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
     try {
       const res = await get('/api/ideas/settings');
       setSettings(res.data || { deadlineDate: null });
@@ -54,7 +49,11 @@ export default function NewIdea() {
       // Sans réglages, le serveur tranchera à l'envoi
       setSettings({ deadlineDate: null });
     }
-  };
+  }, [get]);
+
+  useEffect(() => {
+    if (isAuthenticated) fetchSettings();
+  }, [isAuthenticated, fetchSettings]);
 
   const deadlinePassed = Boolean(settings && isDeadlinePassed(settings.deadlineDate));
   const fieldErrors = checkIdeaFields(fields);

@@ -1,5 +1,5 @@
 // pages/idees/index.js — catalogue des idées de la Piscine idéation
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import AppHeader from '../../components/layout/AppHeader';
@@ -90,14 +90,7 @@ export default function IdeasCatalogue() {
 
   const tagsKey = tags.join(',');
 
-  useEffect(() => {
-    if (!isAuthenticated || !ready) return;
-    fetchIdeas();
-    // get n'est pas mémorisé : fetchIdeas l'utilise sans être une dépendance
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, ready, q, tagsKey, sort, page]);
-
-  const fetchIdeas = async () => {
+  const fetchIdeas = useCallback(async () => {
     const requestId = ++requestRef.current;
     setLoading(true);
     setError(null);
@@ -117,7 +110,12 @@ export default function IdeasCatalogue() {
     } finally {
       if (requestId === requestRef.current) setLoading(false);
     }
-  };
+  }, [get, sort, page, q, tagsKey]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !ready) return;
+    fetchIdeas();
+  }, [isAuthenticated, ready, fetchIdeas]);
 
   const changeTags = (next) => {
     setTags(next);

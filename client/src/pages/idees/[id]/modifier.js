@@ -1,5 +1,5 @@
 // pages/idees/[id]/modifier.js — modification d'une idée par les membres acceptés
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -123,13 +123,7 @@ export default function EditIdea() {
     if (!authLoading && !isAuthenticated) router.push('/');
   }, [isAuthenticated, authLoading, router]);
 
-  useEffect(() => {
-    if (isAuthenticated && id) fetchAll();
-    // get n'est pas mémorisé : volontairement absent des dépendances
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, id]);
-
-  const fetchAll = async () => {
+  const fetchAll = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
@@ -146,7 +140,11 @@ export default function EditIdea() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [get, id]);
+
+  useEffect(() => {
+    if (isAuthenticated && id) fetchAll();
+  }, [isAuthenticated, id, fetchAll]);
 
   const handleSave = async (e) => {
     e.preventDefault();

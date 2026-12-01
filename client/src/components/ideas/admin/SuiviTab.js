@@ -1,7 +1,7 @@
 // components/ideas/admin/SuiviTab.js
 // Onglet « Suivi » du tableau de bord staff : toutes les idées (masquées comprises),
 // recherche, filtres deck et liens, actions masquer, modérer, débloquer, supprimer.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'react-toastify';
 import DataTable from '../../ui/DataTable';
@@ -73,7 +73,7 @@ export default function SuiviTab({ refreshKey = 0 }) {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const fetchRows = async () => {
+  const fetchRows = useCallback(async () => {
     const requestId = ++requestRef.current;
     setLoading(true);
     setError(null);
@@ -94,10 +94,14 @@ export default function SuiviTab({ refreshKey = 0 }) {
     } finally {
       if (requestId === requestRef.current) setLoading(false);
     }
-  };
+  }, [get, page, q, deckFilter, linksFilter]);
+
+  useEffect(() => {
+    fetchRows();
+  }, [fetchRows, refreshKey]);
 
   // Compteurs globaux (sans filtre) : limit=1, seul `total` sert
-  const fetchKpis = async () => {
+  const fetchKpis = useCallback(async () => {
     const requestId = ++kpiRef.current;
     try {
       const [all, noDeck, noLinks] = await Promise.all([
@@ -111,18 +115,11 @@ export default function SuiviTab({ refreshKey = 0 }) {
       if (requestId !== kpiRef.current) return;
       setKpis(null);
     }
-  };
-
-  useEffect(() => {
-    fetchRows();
-    // get n'est pas mémorisé : fetchRows l'utilise sans être une dépendance
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, deckFilter, linksFilter, page, refreshKey]);
+  }, [get]);
 
   useEffect(() => {
     fetchKpis();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshKey]);
+  }, [fetchKpis, refreshKey]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
