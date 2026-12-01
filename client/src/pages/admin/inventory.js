@@ -1,5 +1,5 @@
 // pages/admin/inventory.js
-import { useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import AppHeader from '../../components/layout/AppHeader';
@@ -121,21 +121,7 @@ export default function AdminInventoryPage() {
     if (!authLoading && (!isAuthenticated || !isAdmin)) router.push('/');
   }, [isAuthenticated, isAdmin, authLoading, router]);
 
-  // ── Chargement initial ────────────────────────────────────────────────────
-  useEffect(() => {
-    if (isAuthenticated && isAdmin) {
-      Promise.all([fetchTools(), fetchTags()]).finally(() => setPageLoading(false));
-    }
-  }, [isAuthenticated, isAdmin]);
-
-  // ── Refetch sur changement de filtres (debounce recherche) ────────────────
-  useEffect(() => {
-    if (!isAuthenticated || !isAdmin) return;
-    const timer = setTimeout(fetchTools, 300);
-    return () => clearTimeout(timer);
-  }, [search, statusFilter]);
-
-  const fetchTools = async () => {
+  const fetchTools = useCallback(async () => {
     try {
       const params = {};
       if (search) params.search = search;
@@ -145,16 +131,33 @@ export default function AdminInventoryPage() {
     } catch (err) {
       console.error('Erreur chargement outils:', err);
     }
-  };
+  }, [get, search, statusFilter]);
 
-  const fetchTags = async () => {
+  const fetchTags = useCallback(async () => {
     try {
       const res = await get('/api/tools/tags');
       setAllTags(res.data);
     } catch (err) {
       console.error('Erreur chargement tags:', err);
     }
-  };
+  }, [get]);
+
+  // ── Chargement initial des tags ───────────────────────────────────────────
+  useEffect(() => {
+    if (isAuthenticated && isAdmin) fetchTags();
+  }, [isAuthenticated, isAdmin, fetchTags]);
+
+  // ── Chargement des outils : immédiat la première fois, puis debounce de la recherche ──
+  const toolsLoadedRef = useRef(false);
+  useEffect(() => {
+    if (!isAuthenticated || !isAdmin) return;
+    const delay = toolsLoadedRef.current ? 300 : 0;
+    const timer = setTimeout(() => {
+      toolsLoadedRef.current = true;
+      fetchTools().finally(() => setPageLoading(false));
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [isAuthenticated, isAdmin, fetchTools]);
 
   // ── Gestion du formulaire outil ───────────────────────────────────────────
   const openAddModal = (prefill = {}) => {

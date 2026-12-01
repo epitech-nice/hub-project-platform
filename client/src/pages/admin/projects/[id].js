@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -48,8 +48,7 @@ export default function AdminProjectDetail() {
     }
   }, [isAuthenticated, isAdmin, authLoading, router]);
 
-  // `get` n'est pas mémorisé : cette fonction ne doit jamais figurer dans des deps.
-  const fetchProject = async () => {
+  const fetchProject = useCallback(async () => {
     if (isAuthenticated && isAdmin && id) {
       try {
         const response = await get(`/api/projects/${id}`);
@@ -66,11 +65,11 @@ export default function AdminProjectDetail() {
         console.error("Erreur lors de la récupération du projet:", err);
       }
     }
-  };
+  }, [get, isAuthenticated, isAdmin, id]);
 
   useEffect(() => {
     fetchProject();
-  }, [isAuthenticated, isAdmin, id]);
+  }, [fetchProject]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

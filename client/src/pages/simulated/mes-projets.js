@@ -1,5 +1,5 @@
 // pages/simulated/mes-projets.js
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import AppHeader from "../../components/layout/AppHeader";
@@ -36,18 +36,18 @@ export default function MesProjetsSimulated() {
     if (!authLoading && !isAuthenticated) router.push("/");
   }, [isAuthenticated, authLoading, router]);
 
-  useEffect(() => {
-    if (isAuthenticated) fetchEnrollments();
-  }, [isAuthenticated]);
-
-  const fetchEnrollments = async () => {
+  const fetchEnrollments = useCallback(async () => {
     try {
       const res = await get("/api/simulated/my-history");
       setEnrollments(res.data);
     } catch (e) {
       console.error(e);
     }
-  };
+  }, [get]);
+
+  useEffect(() => {
+    if (isAuthenticated) fetchEnrollments();
+  }, [isAuthenticated, fetchEnrollments]);
 
   const filtered =
     filter === "all" ? enrollments : enrollments.filter((e) => e.status === filter);

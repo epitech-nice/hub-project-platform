@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import AppHeader from '../../../components/layout/AppHeader';
@@ -37,20 +37,20 @@ export default function ScanPage() {
       localStorage.setItem('postLoginRedirect', returnPath);
       window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/api/auth/microsoft`;
     }
-  }, [isAuthenticated, authLoading]);
+  }, [isAuthenticated, authLoading, router.asPath]);
 
-  useEffect(() => {
-    if (isAuthenticated && id) fetchToolData(id);
-  }, [isAuthenticated, id]);
-
-  const fetchToolData = async (toolId) => {
+  const fetchToolData = useCallback(async (toolId) => {
     try {
       const res = await get(`/api/tools/${toolId}`);
       setTool(res.data);
     } catch (err) {
       setError('Outil introuvable ou erreur de chargement.');
     }
-  };
+  }, [get]);
+
+  useEffect(() => {
+    if (isAuthenticated && id) fetchToolData(id);
+  }, [isAuthenticated, id, fetchToolData]);
 
   const handleBorrow = async () => {
     setError('');

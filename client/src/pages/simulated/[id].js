@@ -1,5 +1,5 @@
 // pages/simulated/[id].js
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import AppHeader from "../../components/layout/AppHeader";
@@ -37,11 +37,7 @@ export default function SimulatedProjectDetail() {
     if (!authLoading && !isAuthenticated) router.push("/");
   }, [isAuthenticated, authLoading, router]);
 
-  useEffect(() => {
-    if (isAuthenticated && id) fetchData();
-  }, [isAuthenticated, id]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       const [projectRes, enrollmentRes, historyRes, cycleRes] = await Promise.all([
         get(`/api/simulated/catalog/${id}`),
@@ -64,7 +60,11 @@ export default function SimulatedProjectDetail() {
       setProject(null);
       setCycleInfo(null);
     }
-  };
+  }, [get, id]);
+
+  useEffect(() => {
+    if (isAuthenticated && id) fetchData();
+  }, [isAuthenticated, id, fetchData]);
 
   const cycle = cycleInfo?.cycle;
   const currentPhase = cycleInfo?.currentPhase;

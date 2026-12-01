@@ -1,5 +1,5 @@
 // pages/simulated/index.js
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import AppHeader from "../../components/layout/AppHeader";
@@ -29,13 +29,7 @@ export default function SimulatedCatalog() {
     if (!authLoading && !isAuthenticated) router.push("/");
   }, [isAuthenticated, authLoading, router]);
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      fetchData();
-    }
-  }, [isAuthenticated]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       const [catalogRes, historyRes, cycleRes, upcomingRes] = await Promise.all([
         get("/api/simulated/catalog"),
@@ -57,7 +51,13 @@ export default function SimulatedCatalog() {
       console.error(e);
       setCycleInfo(null);
     }
-  };
+  }, [get]);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetchData();
+    }
+  }, [isAuthenticated, fetchData]);
 
   if (authLoading) {
     return (

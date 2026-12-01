@@ -1,5 +1,5 @@
 // pages/admin/print/index.js
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -99,13 +99,6 @@ export default function AdminPrintPage() {
     }
   }, [isAuthenticated, isAdmin, authLoading, router]);
 
-  useEffect(() => {
-    if (isAuthenticated && isAdmin) {
-      refresh();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, isAdmin]);
-
   // Revoke the QR object URL when the modal closes, so we don't leak blob URLs.
   useEffect(() => {
     return () => {
@@ -113,7 +106,7 @@ export default function AdminPrintPage() {
     };
   }, [qrModal]);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     try {
       const [printersRes, whitelistRes, jobsRes, accessRequestsRes] = await Promise.all([
         get('/api/print/printers'),
@@ -130,7 +123,13 @@ export default function AdminPrintPage() {
     } finally {
       setHasLoadedOnce(true);
     }
-  };
+  }, [get]);
+
+  useEffect(() => {
+    if (isAuthenticated && isAdmin) {
+      refresh();
+    }
+  }, [isAuthenticated, isAdmin, refresh]);
 
   // ── Printers ──
 

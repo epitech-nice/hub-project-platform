@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { useApi } from '../../hooks/useApi';
 import Card from '../ui/Card';
@@ -24,7 +24,7 @@ const ProjectForm = () => {
   const [error, setError] = useState('');
   const [githubError, setGithubError] = useState('');
 
-  const validateGithubUrl = async (url) => {
+  const validateGithubUrl = useCallback(async (url) => {
     if (!url) {
       setGithubError('Ce champ est obligatoire');
       return false;
@@ -42,14 +42,14 @@ const ProjectForm = () => {
       setGithubError(err.message || 'Erreur lors de la vérification du dépôt');
       return false;
     }
-  };
+  }, [get]);
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       if (formData.links.github) validateGithubUrl(formData.links.github);
     }, 1500);
     return () => clearTimeout(timeoutId);
-  }, [formData.links.github]);
+  }, [formData.links.github, validateGithubUrl]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
