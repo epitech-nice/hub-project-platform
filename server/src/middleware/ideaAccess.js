@@ -69,4 +69,5 @@ module.exports = {
   isListedMember,
   isCreator,
   canViewIdea,
+  sameUser,
 };

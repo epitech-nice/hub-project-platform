@@ -15,6 +15,8 @@ const linkController = require('../controllers/ideation/linkController');
 const memberController = require('../controllers/ideation/memberController');
 const adminController = require('../controllers/ideation/adminController');
 const rosterController = require('../controllers/ideation/rosterController');
+const exportController = require('../controllers/ideation/exportController');
+const purgeController = require('../controllers/ideation/purgeController');
 const rosterUpload = require('../middleware/rosterUpload');
 
 // Toutes les routes exigent une authentification
@@ -29,9 +31,9 @@ router.get('/me', ideaController.getMine);
 // Bloc admin statique : TOUS les chemins fixes /admin/... ici, avant /admin/:id (R4)
 // (les tâches suivantes y ajoutent /admin/export, /admin/purge, /admin/roster...)
 router.get('/admin', isAdmin, adminController.listAdmin);
-router.get('/admin/export', isAdmin, adminController.exportDecks);
+router.get('/admin/export', isAdmin, exportController.exportDecks);
 router.put('/admin/deadline', isAdmin, adminController.setDeadline);
-router.delete('/admin/purge', isAdmin, adminController.purge);
+router.delete('/admin/purge', isAdmin, purgeController.purge);
 
 // Liste de la promotion (CSV, en mémoire) : admin seulement, jamais exposée aux étudiants
 router.post('/admin/roster/preview', isAdmin, rosterUpload, rosterController.preview);

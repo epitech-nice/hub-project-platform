@@ -4,9 +4,10 @@ const path = require('path');
 const asyncHandler = require('../../middleware/asyncHandler');
 const ErrorResponse = require('../../utils/errorResponse');
 const Idea = require('../../models/Idea');
-const { storageDirFor, EXT_TYPE } = require('../../utils/fileSignature');
+const { EXT_TYPE } = require('../../utils/fileSignature');
+const { resolveStoredPath, removeFileQuietly } = require('../../utils/ideaStorage');
 const { canViewIdea } = require('../../middleware/ideaAccess');
-const { toDetail } = require('./ideaController');
+const { toDetail } = require('./serializers');
 
 // Plafonds (le volume partage le disque du VPS avec la base) : nombre de versions par fichier,
 // et taille cumulée de toutes les versions du logo et du deck d'une même idée
@@ -22,15 +23,6 @@ const MIME = {
   svg: 'image/svg+xml',
   pdf: 'application/pdf',
   zip: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-};
-
-const removeQuietly = (filePath) => {
-  if (!filePath) return;
-  try {
-    fs.unlinkSync(filePath);
-  } catch (e) {
-    // fichier déjà absent
-  }
 };
 
 // Nom de fichier pour Content-Disposition (RFC 5987) : caractères de contrôle retirés,
@@ -89,7 +81,7 @@ const uploadVersion = (kind) =>
 
       res.json({ success: true, data: toDetail(updated, req.user) });
     } catch (err) {
-      removeQuietly(file && file.path);
+      removeFileQuietly(file && file.path);
       throw err;
     }
   });
@@ -117,9 +109,8 @@ exports.downloadFile = asyncHandler(async (req, res) => {
   if (!version) throw notFound();
 
   // Chemin toujours reconstruit depuis l'_id de l'idée ; le nom stocké a pu être altéré en base
-  const dir = path.resolve(storageDirFor(idea._id.toString()));
-  const fullPath = path.resolve(path.join(dir, String(version.storedName)));
-  if (!fullPath.startsWith(dir + path.sep)) throw notFound();
+  const fullPath = resolveStoredPath(idea._id.toString(), version.storedName);
+  if (!fullPath) throw notFound();
 
   let stat;
   try {

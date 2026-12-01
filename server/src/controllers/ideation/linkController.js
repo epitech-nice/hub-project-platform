@@ -4,22 +4,16 @@ const asyncHandler = require('../../middleware/asyncHandler');
 const ErrorResponse = require('../../utils/errorResponse');
 const Idea = require('../../models/Idea');
 const { validateLink } = require('../../utils/ideation');
-const { toDetail } = require('./ideaController');
+const { parseLabel } = require('../../utils/ideationInput');
+const { toDetail } = require('./serializers');
 
-const LABEL_MAX = 80;
 const LINKS_MAX = 10;
 
 // POST /api/ideas/:id/links : { label, url } ; l'URL n'est jamais contactée
 exports.addLink = asyncHandler(async (req, res) => {
   const { label, url } = req.body || {};
 
-  if (typeof label !== 'string' || !label.trim()) {
-    throw new ErrorResponse('Le libellé est requis', 400);
-  }
-  const cleanLabel = label.trim();
-  if ([...cleanLabel].length > LABEL_MAX) {
-    throw new ErrorResponse(`Le libellé ne doit pas dépasser ${LABEL_MAX} caractères`, 400);
-  }
+  const cleanLabel = parseLabel(label);
 
   const checked = validateLink(url);
   if (!checked.ok) throw new ErrorResponse(checked.error, 400);

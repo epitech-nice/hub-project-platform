@@ -6,45 +6,29 @@ const IdeationSettings = require('../../models/IdeationSettings');
 const {
   normalizeHashtag,
   normalizeHashtags,
-  countWords,
   assertWritable,
   escapeRegex,
 } = require('../../utils/ideation');
-const { isAcceptedMember, isCreator, canViewIdea } = require('../../middleware/ideaAccess');
+const {
+  queryString,
+  parsePagination,
+  parseTitle,
+  parseDescription,
+} = require('../../utils/ideationInput');
+const { isCreator, canViewIdea } = require('../../middleware/ideaAccess');
+const { toCard, toDetail } = require('./serializers');
 
-const TITLE_MAX = 80;
-const DESCRIPTION_MAX_WORDS = 50;
 const MIN_HASHTAGS = 3;
 const DEFAULT_LIMIT = 24;
 const MAX_LIMIT = 50;
-const MAX_PAGE = 10000;
 const SUGGESTION_LIMIT = 10;
-
-// Valeur de query/body : chaîne uniquement (objets et tableaux refusés, jamais transmis à Mongo)
-const queryString = (value, name) => {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'string') throw new ErrorResponse(`Paramètre invalide : ${name}`, 400);
-  return value;
-};
 
 // Valide et normalise { title, description, hashtags } (création et modification)
 const parseIdeaBody = (body = {}) => {
   const { title, description, hashtags } = body;
 
-  if (typeof title !== 'string' || !title.trim()) {
-    throw new ErrorResponse('Le titre est requis', 400);
-  }
-  const cleanTitle = title.trim();
-  if ([...cleanTitle].length > TITLE_MAX) {
-    throw new ErrorResponse(`Le titre ne doit pas dépasser ${TITLE_MAX} caractères`, 400);
-  }
-
-  if (typeof description !== 'string' || !description.trim()) {
-    throw new ErrorResponse('La description est requise', 400);
-  }
-  if (countWords(description) > DESCRIPTION_MAX_WORDS) {
-    throw new ErrorResponse(`La description ne doit pas dépasser ${DESCRIPTION_MAX_WORDS} mots`, 400);
-  }
+  const cleanTitle = parseTitle(title);
+  const cleanDescription = parseDescription(description);
 
   const { tags, error } = normalizeHashtags(hashtags);
   if (error) throw new ErrorResponse(error, 400);
@@ -52,97 +36,8 @@ const parseIdeaBody = (body = {}) => {
     throw new ErrorResponse(`Au moins ${MIN_HASHTAGS} hashtags distincts sont requis`, 400);
   }
 
-  return { title: cleanTitle, description: description.trim(), hashtags: tags };
+  return { title: cleanTitle, description: cleanDescription, hashtags: tags };
 };
-
-// Carte du catalogue / de "mes idées" : aucun email
-const toCard = (idea) => ({
-  _id: idea._id,
-  title: idea.title,
-  description: idea.description,
-  hashtags: idea.hashtags,
-  hasLogo: Boolean(idea.logo && idea.logo.versions && idea.logo.versions.length > 0),
-  memberCount: idea.acceptedCount(),
-  incomplete: idea.isIncomplete(),
-  createdAt: idea.createdAt,
-});
-
-// Version de fichier exposée : jamais le nom stocké sur disque
-const toFileInfo = (idea, kind) => {
-  const versions = (idea[kind] && idea[kind].versions) || [];
-  const current = idea.currentVersion(kind);
-  const pick = (v) => ({
-    number: v.number,
-    originalName: v.originalName,
-    size: v.size,
-    author: { name: v.author && v.author.name },
-    createdAt: v.createdAt,
-  });
-  return {
-    current: current ? pick(current) : null,
-    versions: versions.map(pick).sort((a, b) => b.number - a.number),
-  };
-};
-
-// Rôle de l'utilisateur sur l'idée
-const roleOf = (idea, user) => {
-  if (isCreator(idea, user)) return 'creator';
-  if (isAcceptedMember(idea, user)) return 'member';
-  if (idea.members.some((m) => m.status === 'pending' && String(m.userId) === String(user._id))) {
-    return 'pending';
-  }
-  return null;
-};
-
-// Détail d'une idée ; emails réservés aux admins. Les invités en attente et les userId
-// ne sont montrés qu'au créateur, aux admins et (entrée propre) à l'intéressé.
-const toDetail = (idea, user) => {
-  const admin = user.role === 'admin';
-  const creator = isCreator(idea, user);
-  const privileged = admin || creator;
-  const isMe = (id) => String(id) === String(user._id);
-  const withEmail = (obj, email) => (admin ? { ...obj, email } : obj);
-
-  const members = idea.members
-    .filter((m) => privileged || m.status === 'accepted' || isMe(m.userId))
-    .map((m) => {
-      const base = { name: m.name, status: m.status, invitedAt: m.invitedAt };
-      if (privileged || isMe(m.userId)) base.userId = m.userId;
-      return withEmail(base, m.email);
-    });
-
-  const creatorInfo = { name: idea.creator.name };
-  if (privileged) creatorInfo.userId = idea.creator.userId;
-
-  return {
-    _id: idea._id,
-    title: idea.title,
-    description: idea.description,
-    hashtags: idea.hashtags,
-    creator: withEmail(creatorInfo, idea.creator.email),
-    members,
-    memberCount: idea.acceptedCount(),
-    incomplete: idea.isIncomplete(),
-    logo: toFileInfo(idea, 'logo'),
-    deck: toFileInfo(idea, 'deck'),
-    day2Links: idea.day2Links.map((l) => ({
-      _id: l._id,
-      label: l.label,
-      url: l.url,
-      author: { name: l.author && l.author.name },
-      createdAt: l.createdAt,
-    })),
-    hidden: idea.hidden,
-    // Déblocage staff : l'interface rouvre l'édition de cette idée après la date limite
-    unlockedUntil: idea.unlockedUntil || null,
-    // Le rôle de groupe prime : un admin créateur ou membre doit pouvoir modifier son idée
-    myRole: roleOf(idea, user) || (admin ? 'admin' : null),
-    createdAt: idea.createdAt,
-    updatedAt: idea.updatedAt,
-  };
-};
-
-exports.toDetail = toDetail;
 
 // GET /api/ideas/settings
 exports.getSettings = asyncHandler(async (req, res) => {
@@ -206,10 +101,7 @@ exports.listIdeas = asyncHandler(async (req, res) => {
   const sort = queryString(req.query.sort, 'sort') || 'date';
   if (!['date', 'title'].includes(sort)) throw new ErrorResponse('Tri invalide', 400);
 
-  const limitParam = parseInt(queryString(req.query.limit, 'limit'), 10);
-  const pageParam = parseInt(queryString(req.query.page, 'page'), 10);
-  const limit = Number.isNaN(limitParam) ? DEFAULT_LIMIT : Math.min(Math.max(limitParam, 1), MAX_LIMIT);
-  const page = Number.isNaN(pageParam) ? 1 : Math.min(Math.max(pageParam, 1), MAX_PAGE);
+  const { limit, page } = parsePagination(req.query, { defaultLimit: DEFAULT_LIMIT, maxLimit: MAX_LIMIT });
 
   const filter = { hidden: { $ne: true }, 'deck.versions.0': { $exists: true } };
 

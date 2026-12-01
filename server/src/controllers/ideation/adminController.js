@@ -1,37 +1,25 @@
 // server/src/controllers/ideation/adminController.js
+// Tableau de suivi staff, modération, déblocage et date limite (export et purge : fichiers voisins).
 const fs = require('fs');
-const path = require('path');
 const asyncHandler = require('../../middleware/asyncHandler');
 const ErrorResponse = require('../../utils/errorResponse');
 const Idea = require('../../models/Idea');
 const IdeationSettings = require('../../models/IdeationSettings');
-const RosterEntry = require('../../models/RosterEntry');
-const archiver = require('archiver');
-const { countWords, escapeRegex, sanitizeFileName } = require('../../utils/ideation');
-const { storageDirFor, IDEA_STORAGE_ROOT } = require('../../utils/fileSignature');
-const { toDetail } = require('./ideaController');
+const { escapeRegex } = require('../../utils/ideation');
+const {
+  queryString,
+  queryBool,
+  parsePagination,
+  parseTitle,
+  parseDescription,
+  parseLabel,
+} = require('../../utils/ideationInput');
+const { storageDirFor } = require('../../utils/fileSignature');
+const { resolveStoredPath } = require('../../utils/ideaStorage');
+const { toDetail } = require('./serializers');
 
-const TITLE_MAX = 80;
-const LABEL_MAX = 80;
-const DESCRIPTION_MAX_WORDS = 50;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
-const MAX_PAGE = 10000;
-
-// Valeur de query : chaîne uniquement (objets et tableaux refusés, jamais transmis à Mongo)
-const queryString = (value, name) => {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'string') throw new ErrorResponse(`Paramètre invalide : ${name}`, 400);
-  return value;
-};
-
-// 'true' / 'false' uniquement
-const queryBool = (value, name) => {
-  const v = queryString(value, name);
-  if (v === undefined) return undefined;
-  if (v !== 'true' && v !== 'false') throw new ErrorResponse(`Paramètre invalide : ${name}`, 400);
-  return v === 'true';
-};
 
 // Un id d'idée ou de lien doit être un ObjectId canonique (24 hex), sinon 404
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
@@ -70,10 +58,9 @@ const toRow = (idea) => ({
 // Supprime les fichiers listés. Chemin reconstruit depuis l'_id de l'idée ; un nom stocké
 // qui sortirait du dossier est ignoré, un fichier absent aussi.
 const removeStoredFiles = async (ideaId, versions) => {
-  const dir = path.resolve(storageDirFor(ideaId));
   for (const v of versions || []) {
-    const full = path.resolve(dir, String(v.storedName));
-    if (!full.startsWith(dir + path.sep)) continue;
+    const full = resolveStoredPath(ideaId, v.storedName);
+    if (!full) continue;
     try {
       await fs.promises.unlink(full);
     } catch (e) {
@@ -82,135 +69,12 @@ const removeStoredFiles = async (ideaId, versions) => {
   }
 };
 
-// Chemin d'un fichier stocké, ou null s'il sort du dossier de l'idée
-const resolveStored = (ideaId, storedName) => {
-  const dir = path.resolve(storageDirFor(ideaId));
-  const full = path.resolve(dir, String(storedName));
-  return full.startsWith(dir + path.sep) ? full : null;
-};
-
-const EXPORT_EXTS = ['.pdf', '.pptx'];
-
-// Nom d'entrée unique sans tenir compte de la casse (systèmes de fichiers Windows/macOS)
-const uniqueEntryName = (base, ext, taken) => {
-  let name = `${base}${ext}`;
-  for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = `${base}-${n}${ext}`;
-  taken.add(name.toLowerCase());
-  return name;
-};
-
-// GET /api/ideas/admin/export?includeHidden=true|false : ZIP en flux des decks courants
-exports.exportDecks = asyncHandler(async (req, res) => {
-  const includeHidden = queryBool(req.query.includeHidden, 'includeHidden') === true;
-
-  const filter = { 'deck.versions.0': { $exists: true } };
-  if (!includeHidden) filter.hidden = { $ne: true };
-
-  // 'store' : pas de compression (PDF/PPTX déjà compressés, CPU épargné, contenu lisible dans les tests)
-  const archive = archiver('zip', { store: true });
-  const cursor = Idea.find(filter).select('title deck').sort({ _id: 1 }).lean().cursor();
-
-  res.set({
-    'Content-Type': 'application/zip',
-    'Content-Disposition': 'attachment; filename="decks-idees.zip"',
-    'X-Content-Type-Options': 'nosniff',
-    'Cache-Control': 'private, no-store',
-  });
-
-  try {
-    await new Promise((resolve, reject) => {
-      let done = false;
-      const finish = (err) => {
-        if (done) return;
-        done = true;
-        cursor.close().catch(() => {});
-        if (err) reject(err);
-        else resolve();
-      };
-
-      // Échec : avant le premier octet, réponse d'erreur normale ; ensuite on coupe la connexion
-      const fail = (err) => {
-        archive.unpipe(res);
-        archive.abort();
-        if (res.headersSent) {
-          console.error(`Export ZIP interrompu : ${err.message}`);
-          res.destroy();
-          finish();
-        } else {
-          finish(err);
-        }
-      };
-
-      archive.on('error', fail);
-      // Avertissement (ex. fichier disparu pendant la lecture) : l'entrée est perdue, le flux continue
-      archive.on('warning', (err) => console.error(`Export ZIP, avertissement : ${err.message}`));
-      // Fin normale ou client parti avant la fin (res et non req : req.close part dès la requête lue)
-      res.on('close', () => {
-        if (!res.writableFinished) archive.abort();
-        finish();
-      });
-
-      archive.pipe(res);
-
-      (async () => {
-        const taken = new Set();
-        const skipped = [];
-        for await (const idea of cursor) {
-          if (done) return;
-          const versions = idea.deck && idea.deck.versions ? idea.deck.versions : [];
-          if (versions.length === 0) continue;
-          const current = versions.reduce((best, v) => (v.number > best.number ? v : best));
-
-          const ext = path.extname(String(current.storedName)).toLowerCase();
-          const full = EXPORT_EXTS.includes(ext) ? resolveStored(idea._id.toString(), current.storedName) : null;
-          let ok = false;
-          if (full) {
-            try {
-              ok = (await fs.promises.stat(full)).isFile();
-            } catch (e) {
-              ok = false;
-            }
-          }
-          if (!ok) {
-            skipped.push(idea.title);
-            continue;
-          }
-          archive.file(full, { name: uniqueEntryName(sanitizeFileName(idea.title), ext, taken) });
-        }
-        if (done) return;
-        if (skipped.length > 0) {
-          const lines = skipped.map((t) => `- ${String(t).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')}`);
-          const text = [
-            "Certains decks n'ont pas pu être ajoutés à cette archive (fichier introuvable ou invalide) :",
-            '',
-            ...lines,
-            '',
-          ].join('\n');
-          archive.append(text, { name: 'LISEZ-MOI.txt' });
-        }
-        await archive.finalize();
-      })().catch(fail);
-    });
-  } catch (err) {
-    // Aucun octet envoyé : on retire les en-têtes du ZIP, le gestionnaire d'erreurs répond
-    res.removeHeader('Content-Type');
-    res.removeHeader('Content-Disposition');
-    throw err;
-  }
-});
-
 // GET /api/ideas/admin : tableau de suivi
 exports.listAdmin = asyncHandler(async (req, res) => {
   const q = queryString(req.query.q, 'q');
   const hasDeck = queryBool(req.query.hasDeck, 'hasDeck');
   const hasLinks = queryBool(req.query.hasLinks, 'hasLinks');
-  const limitRaw = queryString(req.query.limit, 'limit');
-  const pageRaw = queryString(req.query.page, 'page');
-
-  const limitParam = parseInt(limitRaw, 10);
-  const pageParam = parseInt(pageRaw, 10);
-  const limit = Number.isNaN(limitParam) ? DEFAULT_LIMIT : Math.min(Math.max(limitParam, 1), MAX_LIMIT);
-  const page = Number.isNaN(pageParam) ? 1 : Math.min(Math.max(pageParam, 1), MAX_PAGE);
+  const { limit, page } = parsePagination(req.query, { defaultLimit: DEFAULT_LIMIT, maxLimit: MAX_LIMIT });
 
   const filter = {};
   if (hasDeck !== undefined) filter['deck.versions.0'] = { $exists: hasDeck };
@@ -311,23 +175,8 @@ exports.moderateIdea = asyncHandler(async (req, res) => {
   if (title === undefined && description === undefined) {
     throw new ErrorResponse('Titre ou description requis', 400);
   }
-  if (title !== undefined) {
-    if (typeof title !== 'string' || !title.trim()) throw new ErrorResponse('Le titre est requis', 400);
-    const clean = title.trim();
-    if ([...clean].length > TITLE_MAX) {
-      throw new ErrorResponse(`Le titre ne doit pas dépasser ${TITLE_MAX} caractères`, 400);
-    }
-    set.title = clean;
-  }
-  if (description !== undefined) {
-    if (typeof description !== 'string' || !description.trim()) {
-      throw new ErrorResponse('La description est requise', 400);
-    }
-    if (countWords(description) > DESCRIPTION_MAX_WORDS) {
-      throw new ErrorResponse(`La description ne doit pas dépasser ${DESCRIPTION_MAX_WORDS} mots`, 400);
-    }
-    set.description = description.trim();
-  }
+  if (title !== undefined) set.title = parseTitle(title);
+  if (description !== undefined) set.description = parseDescription(description);
   set.lastActivityAt = new Date();
 
   let updated;
@@ -382,12 +231,7 @@ exports.updateLink = asyncHandler(async (req, res) => {
   assertId(req.params.id, 'Idée introuvable');
   assertId(req.params.linkId, 'Lien introuvable');
 
-  const { label } = req.body || {};
-  if (typeof label !== 'string' || !label.trim()) throw new ErrorResponse('Le libellé est requis', 400);
-  const clean = label.trim();
-  if ([...clean].length > LABEL_MAX) {
-    throw new ErrorResponse(`Le libellé ne doit pas dépasser ${LABEL_MAX} caractères`, 400);
-  }
+  const clean = parseLabel((req.body || {}).label);
 
   const updated = await Idea.findOneAndUpdate(
     { _id: req.params.id, 'day2Links._id': req.params.linkId },
@@ -396,94 +240,4 @@ exports.updateLink = asyncHandler(async (req, res) => {
   );
   if (!updated) throw new ErrorResponse('Lien introuvable', 404);
   res.json({ success: true, data: toDetail(updated, req.user) });
-});
-
-// --- Purge de fin de saison ---
-
-// Compte les fichiers réguliers sous une cible, sans suivre les liens symboliques
-const countFilesIn = async (target) => {
-  const st = await fs.promises.lstat(target);
-  if (st.isSymbolicLink()) return 0;
-  if (st.isFile()) return 1;
-  if (!st.isDirectory()) return 0;
-  let total = 0;
-  for (const name of await fs.promises.readdir(target)) {
-    total += await countFilesIn(path.join(target, name));
-  }
-  return total;
-};
-
-// Étape 1 : supprime toutes les idées (groupes, liens et historiques inclus)
-const purgeIdeas = async () => {
-  const { deletedCount } = await Idea.deleteMany({});
-  return deletedCount;
-};
-
-// Étape 2 : vide le dossier de stockage sans supprimer la racine.
-// Seuls les enfants directs de la racine fixe sont supprimés (fs.rm ne suit pas les liens).
-// Un échec n'interrompt pas les autres suppressions.
-const purgeFiles = async () => {
-  await fs.promises.mkdir(IDEA_STORAGE_ROOT, { recursive: true });
-  const children = await fs.promises.readdir(IDEA_STORAGE_ROOT);
-  let files = 0;
-  let failed = 0;
-  for (const name of children) {
-    const target = path.join(IDEA_STORAGE_ROOT, name);
-    try {
-      files += await countFilesIn(target);
-    } catch (e) {
-      // Cible disparue entre-temps (purge concurrente) : rien à compter
-    }
-    try {
-      await fs.promises.rm(target, { recursive: true, force: true });
-    } catch (e) {
-      failed += 1;
-      console.error(`Purge idéation : suppression impossible (${e.code || e.message})`);
-    }
-  }
-  return { files, failed };
-};
-
-// Étape 3 : remet la date limite à vide
-const purgeSettings = async () => {
-  await IdeationSettings.getSingleton();
-  await IdeationSettings.findOneAndUpdate(
-    { key: 'singleton' },
-    { $set: { deadlineDate: null } },
-    { new: true, runValidators: true }
-  );
-};
-
-// Étape 4 : supprime la liste de la promotion (données personnelles, R5)
-const purgeRoster = async () => {
-  const { deletedCount } = await RosterEntry.deleteMany({});
-  return deletedCount;
-};
-
-// Base d'abord, disque ensuite : si le disque échoue, la base est déjà purgée et le staff peut relancer
-const purgeSeason = async () => {
-  const ideas = await purgeIdeas();
-  const roster = await purgeRoster();
-  await purgeSettings();
-  const { files, failed } = await purgeFiles();
-  return { ideas, files, failed, roster };
-};
-
-// DELETE /api/ideas/admin/purge : { confirm: 'PURGER' } (saisie exacte, irréversible)
-exports.purge = asyncHandler(async (req, res) => {
-  const body = req.body || {};
-  if (body.confirm !== 'PURGER') {
-    throw new ErrorResponse('Confirmation requise : saisir exactement PURGER', 400);
-  }
-
-  const { ideas, files, failed, roster } = await purgeSeason();
-  console.log(`Purge idéation : ${ideas} idée(s), ${files} fichier(s) supprimé(s), ${roster} entrée(s) de liste, ${failed} échec(s)`);
-
-  if (failed > 0) {
-    throw new ErrorResponse(
-      `Purge partielle : la base est vidée mais ${failed} élément(s) du stockage n'ont pas pu être supprimés. Relancez la purge.`,
-      500
-    );
-  }
-  res.json({ success: true, data: { ideas, files, roster } });
 });
