@@ -9,7 +9,7 @@ const RosterEntry = require('../../models/RosterEntry');
 const archiver = require('archiver');
 const { countWords, escapeRegex, sanitizeFileName } = require('../../utils/ideation');
 const { storageDirFor, IDEA_STORAGE_ROOT } = require('../../utils/fileSignature');
-const { toDetail } = require('./ideaController');
+const { toDetail } = require('./serializers');
 
 const TITLE_MAX = 80;
 const LABEL_MAX = 80;

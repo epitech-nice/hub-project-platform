@@ -6,7 +6,7 @@ const ErrorResponse = require('../../utils/errorResponse');
 const Idea = require('../../models/Idea');
 const { storageDirFor, EXT_TYPE } = require('../../utils/fileSignature');
 const { canViewIdea } = require('../../middleware/ideaAccess');
-const { toDetail } = require('./ideaController');
+const { toDetail } = require('./serializers');
 
 // Plafonds (le volume partage le disque du VPS avec la base) : nombre de versions par fichier,
 // et taille cumulée de toutes les versions du logo et du deck d'une même idée

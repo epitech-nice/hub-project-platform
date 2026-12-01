@@ -4,7 +4,7 @@ const asyncHandler = require('../../middleware/asyncHandler');
 const ErrorResponse = require('../../utils/errorResponse');
 const Idea = require('../../models/Idea');
 const { validateLink } = require('../../utils/ideation');
-const { toDetail } = require('./ideaController');
+const { toDetail } = require('./serializers');
 
 const LABEL_MAX = 80;
 const LINKS_MAX = 10;

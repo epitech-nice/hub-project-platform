@@ -4,7 +4,7 @@ const asyncHandler = require('../../middleware/asyncHandler');
 const ErrorResponse = require('../../utils/errorResponse');
 const Idea = require('../../models/Idea');
 const User = require('../../models/User');
-const { toDetail } = require('./ideaController');
+const { toDetail } = require('./serializers');
 const { isListedMember, isCreator } = require('../../middleware/ideaAccess');
 
 const MAX_MEMBERS = 6;
