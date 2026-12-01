@@ -145,7 +145,7 @@ export const AuthProvider = ({ children }) => {
         console.error("Erreur lors du décodage du token:", decodeError);
       }
     }
-  }, [router.pathname]);
+  }, [router]);
   
   // Déconnexion
   const logout = () => {

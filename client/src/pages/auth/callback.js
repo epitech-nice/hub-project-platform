@@ -24,7 +24,7 @@ export default function AuthCallback() {
     if (!loading && token) {
       router.push(isAdmin ? '/admin/dashboard' : '/dashboard');
     }
-  }, [token, loading, isAdmin, router.isReady]);
+  }, [token, loading, isAdmin, router]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-bg">
