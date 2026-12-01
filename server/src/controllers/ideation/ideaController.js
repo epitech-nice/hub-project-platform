@@ -10,7 +10,7 @@ const {
   assertWritable,
   escapeRegex,
 } = require('../../utils/ideation');
-const { isAcceptedMember, isListedMember, isCreator } = require('../../middleware/ideaAccess');
+const { isAcceptedMember, isCreator, canViewIdea } = require('../../middleware/ideaAccess');
 
 const TITLE_MAX = 80;
 const DESCRIPTION_MAX_WORDS = 50;
@@ -260,16 +260,9 @@ exports.createIdea = asyncHandler(async (req, res) => {
 
 // GET /api/ideas/:id
 exports.getIdea = asyncHandler(async (req, res) => {
-  const idea = req.idea;
-  const hasDeck = idea.deck.versions.length > 0;
-  const canSee =
-    hasDeck ||
-    req.user.role === 'admin' ||
-    isCreator(idea, req.user) ||
-    isListedMember(idea, req.user);
-  if (!canSee) throw new ErrorResponse('Idée introuvable', 404);
+  if (!canViewIdea(req.idea, req.user)) throw new ErrorResponse('Idée introuvable', 404);
 
-  res.json({ success: true, data: toDetail(idea, req.user) });
+  res.json({ success: true, data: toDetail(req.idea, req.user) });
 });
 
 // PUT /api/ideas/:id

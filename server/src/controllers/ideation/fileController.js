@@ -5,11 +5,16 @@ const asyncHandler = require('../../middleware/asyncHandler');
 const ErrorResponse = require('../../utils/errorResponse');
 const Idea = require('../../models/Idea');
 const { storageDirFor, EXT_TYPE } = require('../../utils/fileSignature');
-const { isAcceptedMember, isCreator } = require('../../middleware/ideaAccess');
+const { canViewIdea } = require('../../middleware/ideaAccess');
 const { toDetail } = require('./ideaController');
 
-// Plafond de versions par fichier (le volume partage le disque du VPS avec la base)
+// Plafonds (le volume partage le disque du VPS avec la base) : nombre de versions par fichier,
+// et taille cumulée de toutes les versions du logo et du deck d'une même idée
 const MAX_VERSIONS_PER_FILE = 50;
+const MAX_STORAGE_PER_IDEA = 100 * 1024 * 1024;
+
+const usedStorage = (idea) =>
+  ['logo', 'deck'].reduce((sum, kind) => sum + idea[kind].versions.reduce((s, v) => s + (v.size || 0), 0), 0);
 
 const MIME = {
   png: 'image/png',
@@ -52,12 +57,19 @@ const uploadVersion = (kind) =>
         createdAt: new Date(),
       };
 
-      // Condition sur le numéro : deux dépôts simultanés ne produisent pas le même numéro
+      // Conditions dans le filtre : deux dépôts simultanés ne produisent pas le même numéro et
+      // ne dépassent ensemble ni le nombre de versions ni le quota de stockage
       const updated = await Idea.findOneAndUpdate(
         {
           _id: ideaId,
           [`${kind}.versions.number`]: { $ne: number },
           [`${kind}.versions.${MAX_VERSIONS_PER_FILE - 1}`]: { $exists: false },
+          $expr: {
+            $lte: [
+              { $add: [{ $sum: '$logo.versions.size' }, { $sum: '$deck.versions.size' }, file.size] },
+              MAX_STORAGE_PER_IDEA,
+            ],
+          },
         },
         { $push: { [`${kind}.versions`]: version }, $set: { lastActivityAt: new Date() } },
         { new: true }
@@ -67,6 +79,10 @@ const uploadVersion = (kind) =>
         if (!fresh) throw new ErrorResponse('Idée introuvable', 404);
         if (fresh[kind].versions.length >= MAX_VERSIONS_PER_FILE) {
           throw new ErrorResponse(`Nombre maximum de versions atteint (${MAX_VERSIONS_PER_FILE}) pour ce fichier`, 400);
+        }
+        if (usedStorage(fresh) + file.size > MAX_STORAGE_PER_IDEA) {
+          const maxMo = MAX_STORAGE_PER_IDEA / (1024 * 1024);
+          throw new ErrorResponse(`Espace de stockage de l'idée dépassé (${maxMo} Mo maximum au total, logo et deck compris)`, 400);
         }
         throw new ErrorResponse('Un autre dépôt vient d\'avoir lieu, réessayez', 409);
       }
@@ -88,9 +104,7 @@ exports.downloadFile = asyncHandler(async (req, res) => {
   const notFound = () => new ErrorResponse('Fichier introuvable', 404);
 
   // Même règle que le détail : une idée sans deck n'est visible que des siens et des admins
-  const hasDeck = idea.deck.versions.length > 0;
-  const canSee = hasDeck || req.user.role === 'admin' || isCreator(idea, req.user) || isAcceptedMember(idea, req.user);
-  if (!canSee) throw notFound();
+  if (!canViewIdea(idea, req.user)) throw notFound();
 
   let version;
   if (versionParam === undefined) {

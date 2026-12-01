@@ -135,6 +135,44 @@ describe('POST /api/ideas/:id/deck et /logo', () => {
     expect(res.status).toBe(500);
     expect(listDir(idea)).toEqual([]);
   });
+
+  describe('quota de stockage par idee', () => {
+    const QUOTA = 100 * 1024 * 1024;
+    const withSizes = (u, deckSize, logoSize) => ({
+      deck: { versions: [{ number: 1, storedName: 'deck-1.pdf', originalName: 'deck.pdf', size: deckSize, author: { userId: u._id, name: u.name } }] },
+      logo: { versions: logoSize ? [{ number: 1, storedName: 'logo-1.png', originalName: 'logo.png', size: logoSize, author: { userId: u._id, name: u.name } }] : [] },
+    });
+
+    it('un depot qui ferait depasser le quota donne 400, rien n est ecrit ni ajoute', async () => {
+      const u = await createUser();
+      const idea = await createIdea(u, withSizes(u, QUOTA - 100, 0));
+      track(idea);
+      const res = await request(app).post(`/api/ideas/${idea._id}/deck`).set(authHeader(u)).attach('file', PDF(), 'deck2.pdf');
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/Espace de stockage/);
+      expect((await Idea.findById(idea._id)).deck.versions).toHaveLength(1);
+      expect(listDir(idea)).toEqual([]);
+    });
+
+    it('le logo compte dans le quota au meme titre que le deck', async () => {
+      const u = await createUser();
+      const idea = await createIdea(u, withSizes(u, QUOTA - 100, 0));
+      track(idea);
+      const res = await request(app).post(`/api/ideas/${idea._id}/logo`).set(authHeader(u)).attach('file', PNG, 'logo.png');
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/Espace de stockage/);
+      expect((await Idea.findById(idea._id)).logo.versions).toHaveLength(0);
+    });
+
+    it('un depot qui tient pile dans le quota est accepte', async () => {
+      const u = await createUser();
+      const idea = await createIdea(u, withSizes(u, QUOTA - PDF().length, 0));
+      track(idea);
+      const res = await request(app).post(`/api/ideas/${idea._id}/deck`).set(authHeader(u)).attach('file', PDF(), 'deck2.pdf');
+      expect(res.status).toBe(200);
+      expect(res.body.data.deck.current.number).toBe(2);
+    });
+  });
 });
 
 describe('GET /api/ideas/:id/:kind/:version?', () => {
@@ -237,6 +275,17 @@ describe('GET /api/ideas/:id/:kind/:version?', () => {
     const other = await createUser();
     expect((await request(app).get(`/api/ideas/${idea._id}/logo`).set(authHeader(other))).status).toBe(404);
     expect((await request(app).get(`/api/ideas/${idea._id}/logo`).set(authHeader(u))).status).toBe(200);
+  });
+
+  it('un invite en attente telecharge le logo d une idee sans deck, comme il en voit le detail', async () => {
+    const { u, idea } = await setup({ deck: { versions: [] } });
+    putFile(idea, 'logo-1.png', PNG);
+    await addVersion(idea, 'logo', { number: 1, storedName: 'logo-1.png', originalName: 'logo.png', size: PNG.length });
+    const guest = await createUser();
+    await Idea.updateOne({ _id: idea._id }, { $push: { members: { userId: guest._id, name: guest.name, email: guest.email, status: 'pending' } } });
+    expect((await request(app).get(`/api/ideas/${idea._id}`).set(authHeader(guest))).status).toBe(200);
+    expect((await request(app).get(`/api/ideas/${idea._id}/logo`).set(authHeader(guest))).status).toBe(200);
+    expect(u).toBeDefined();
   });
 
   it('le nom d origine est encode (pas d injection CR/LF ni de guillemet)', async () => {

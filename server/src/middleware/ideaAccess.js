@@ -30,6 +30,14 @@ const isListedMember = (idea, user) =>
 
 const isCreator = (idea, user) => sameUser(idea.creator && idea.creator.userId, user._id);
 
+// Qui voit une idée (détail, logo, deck) : tout le monde une fois le deck déposé, sinon le staff,
+// le créateur et les membres listés (invités en attente compris)
+const canViewIdea = (idea, user) =>
+  idea.deck.versions.length > 0 ||
+  user.role === 'admin' ||
+  isCreator(idea, user) ||
+  isListedMember(idea, user);
+
 // Membre ayant accepté (le créateur en fait partie) ; les admins ne passent pas ici
 const requireAcceptedMember = (req, res, next) => {
   if (!isAcceptedMember(req.idea, req.user)) {
@@ -60,4 +68,5 @@ module.exports = {
   isAcceptedMember,
   isListedMember,
   isCreator,
+  canViewIdea,
 };
