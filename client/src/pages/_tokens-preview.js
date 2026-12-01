@@ -34,13 +34,13 @@ export default function TokensPreview() {
     if (!loading && !isAuthenticated) router.push('/');
   }, [isAuthenticated, loading, router]);
 
-  if (loading || !isAuthenticated) return null;
-
   useEffect(() => {
     return () => {
       document.documentElement.classList.remove('christmas', 'spring');
     };
   }, []);
+
+  if (loading || !isAuthenticated) return null;
 
   const setSeasonClass = (s) => {
     document.documentElement.classList.remove('christmas', 'spring');

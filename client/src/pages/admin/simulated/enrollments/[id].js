@@ -1,5 +1,5 @@
 // pages/admin/simulated/enrollments/[id].js
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import AppHeader from "../../../../components/layout/AppHeader";
@@ -37,11 +37,7 @@ export default function AdminEnrollmentDetail() {
     if (!authLoading && (!isAuthenticated || !isAdmin)) router.push("/");
   }, [isAuthenticated, isAdmin, authLoading, router]);
 
-  useEffect(() => {
-    if (isAuthenticated && isAdmin && id) fetchEnrollment();
-  }, [isAuthenticated, isAdmin, id]);
-
-  const fetchEnrollment = async () => {
+  const fetchEnrollment = useCallback(async () => {
     try {
       const res = await get(`/api/simulated/enrollments/${id}`);
       setEnrollment(res.data);
@@ -54,7 +50,11 @@ export default function AdminEnrollmentDetail() {
     } catch (e) {
       console.error(e);
     }
-  };
+  }, [get, id]);
+
+  useEffect(() => {
+    if (isAuthenticated && isAdmin && id) fetchEnrollment();
+  }, [isAuthenticated, isAdmin, id, fetchEnrollment]);
 
   const handleReviewChange = (e) => {
     const { name, value } = e.target;

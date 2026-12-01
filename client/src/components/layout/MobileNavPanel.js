@@ -100,10 +100,14 @@ export default function MobileNavPanel({ open, onClose, sections = [] }) {
 
   useEffect(() => { setMounted(true); }, []);
 
-  // Close when route changes; onClose is stable via useCallback in parent
+  // Ferme le panneau quand la route change (et seulement alors : `open` est une dépendance,
+  // le chemin précédent évite de refermer le panneau à son ouverture)
+  const lastPathRef = useRef(router.asPath);
   useEffect(() => {
+    if (lastPathRef.current === router.asPath) return;
+    lastPathRef.current = router.asPath;
     if (open) onClose();
-  }, [router.asPath, onClose]);
+  }, [router.asPath, open, onClose]);
 
   useEffect(() => {
     if (!open) return;

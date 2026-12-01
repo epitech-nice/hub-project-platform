@@ -115,7 +115,7 @@ export default function Dashboard() {
       } catch {}
     };
     fetchSimulated();
-  }, [isAuthenticated]);
+  }, [get, isAuthenticated]);
 
   const handleDelete = async (projectId) => {
     if (!window.confirm("Êtes-vous sûr de vouloir supprimer ce projet ? Cette action est irréversible.")) return;

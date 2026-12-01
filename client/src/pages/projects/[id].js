@@ -71,7 +71,7 @@ export default function ProjectDetail() {
     };
 
     fetchProject();
-  }, [isAuthenticated, id, user]);
+  }, [get, isAuthenticated, id, user]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

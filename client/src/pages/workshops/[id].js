@@ -55,7 +55,7 @@ export default function WorkshopDetail() {
     };
 
     fetchWorkshop();
-  }, [isAuthenticated, id, user]);
+  }, [get, isAuthenticated, id, user]);
 
   const handleLeaveWorkshop = async () => {
     if (window.confirm("Êtes-vous sûr de vouloir quitter ce workshop ? Cette action est irréversible.")) {

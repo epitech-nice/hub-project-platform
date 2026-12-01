@@ -1,6 +1,6 @@
 // pages/admin/simulated/index.js
 import Head from "next/head";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import AppHeader from "../../../components/layout/AppHeader";
 import Footer from "../../../components/layout/Footer";
@@ -92,31 +92,23 @@ export default function AdminSimulated() {
     }
   }, [isAuthenticated, isAdmin, authLoading, router]);
 
-  useEffect(() => {
-    if (isAuthenticated && isAdmin) {
-      fetchCatalog();
-      fetchEnrollments();
-      fetchCycles();
-    }
-  }, [isAuthenticated, isAdmin]);
-
-  const fetchCatalog = async () => {
+  const fetchCatalog = useCallback(async () => {
     try {
       const res = await get("/api/simulated/catalog");
       setCatalogProjects(res.data);
     } catch (e) {
       console.error(e);
     }
-  };
+  }, [get]);
 
-  const fetchEnrollments = async () => {
+  const fetchEnrollments = useCallback(async () => {
     try {
       const res = await get("/api/simulated/enrollments");
       setEnrollments(res.data);
     } catch (e) {
       console.error(e);
     }
-  };
+  }, [get]);
 
   const handleForceEnroll = async (e) => {
     e.preventDefault();
@@ -173,14 +165,22 @@ export default function AdminSimulated() {
     }
   };
 
-  const fetchCycles = async () => {
+  const fetchCycles = useCallback(async () => {
     try {
       const res = await get("/api/simulated/cycles");
       setCycles(res.data);
     } catch (e) {
       console.error(e);
     }
-  };
+  }, [get]);
+
+  useEffect(() => {
+    if (isAuthenticated && isAdmin) {
+      fetchCatalog();
+      fetchEnrollments();
+      fetchCycles();
+    }
+  }, [isAuthenticated, isAdmin, fetchCatalog, fetchEnrollments, fetchCycles]);
 
   const handleCreateCycle = async (e) => {
     e.preventDefault();

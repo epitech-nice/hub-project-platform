@@ -77,7 +77,7 @@ export default function EditProject() {
     };
 
     fetchProject();
-  }, [isAuthenticated, id, router]);
+  }, [get, isAuthenticated, id, router]);
 
   const validateGithubUrl = async (url) => {
     if (!url) {

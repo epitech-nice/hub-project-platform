@@ -94,7 +94,7 @@ export default function InventoryPage() {
         .then((r) => setAllTags(r.data))
         .catch(console.error);
     }
-  }, [isAuthenticated]);
+  }, [get, isAuthenticated]);
 
   // Refetch outils sur changement de filtre (debounce sur la recherche texte)
   useEffect(() => {
@@ -109,7 +109,7 @@ export default function InventoryPage() {
         .catch(console.error);
     }, 300);
     return () => clearTimeout(timer);
-  }, [isAuthenticated, search, activeTag, statusFilter, activeTab]);
+  }, [get, isAuthenticated, search, activeTag, statusFilter, activeTab]);
 
   useEffect(() => {
     if (isAuthenticated && activeTab === 'history') {
@@ -119,7 +119,7 @@ export default function InventoryPage() {
         .catch(console.error)
         .finally(() => setLoansLoading(false));
     }
-  }, [isAuthenticated, activeTab]);
+  }, [get, isAuthenticated, activeTab]);
 
   if (authLoading) {
     return <div className="text-center py-10 text-text-muted">Chargement...</div>;

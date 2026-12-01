@@ -1,5 +1,5 @@
 // pages/print/index.js
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { toast } from 'react-toastify';
@@ -74,14 +74,7 @@ export default function PrintPage() {
     if (!authLoading && !isAuthenticated) router.push('/');
   }, [isAuthenticated, authLoading, router]);
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      refresh();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated]);
-
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     try {
       const [printersRes, jobsRes, accessRes] = await Promise.all([
         get('/api/print/printers'),
@@ -94,7 +87,13 @@ export default function PrintPage() {
     } catch (err) {
       toast.error(err.message);
     }
-  };
+  }, [get]);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      refresh();
+    }
+  }, [isAuthenticated, refresh]);
 
   const handleRequestAccess = async () => {
     setRequestingAccess(true);
@@ -157,8 +156,7 @@ export default function PrintPage() {
   const setGateForTool = (tool, gate) =>
     setGateAssignments((prev) => ({ ...prev, [gateKey(tool)]: gate }));
 
-  const refreshPendingSlots = async () => {
-    if (!pendingUpload) return;
+  const refreshPendingSlots = useCallback(async () => {
     try {
       const res = await get('/api/print/printers');
       const printer = res.data.find((p) => p._id === selectedPrinterId);
@@ -170,7 +168,7 @@ export default function PrintPage() {
     } catch {
       // Un rafraîchissement périodique raté n'est pas une erreur à signaler à l'étudiant.
     }
-  };
+  }, [get, selectedPrinterId]);
 
   const handleManualDeclare = async (gate, { material, color }) => {
     try {
@@ -183,12 +181,12 @@ export default function PrintPage() {
     }
   };
 
+  const pendingUploadId = pendingUpload?.pendingUploadId;
   useEffect(() => {
-    if (!pendingUpload) return undefined;
+    if (!pendingUploadId) return undefined;
     const interval = setInterval(refreshPendingSlots, 12000);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingUpload?.pendingUploadId]);
+  }, [pendingUploadId, refreshPendingSlots]);
 
   const confirmPendingUpload = async (body) => {
     if (!pendingUpload) return;
