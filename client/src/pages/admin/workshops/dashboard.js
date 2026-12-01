@@ -66,7 +66,7 @@ export default function AdminWorkshopsDashboard() {
     get("/api/workshops/stats", schoolYear ? { schoolYear } : {})
       .then((r) => setStats(r.data))
       .catch(() => {});
-  }, [isAuthenticated, isAdmin, schoolYear]);
+  }, [get, isAuthenticated, isAdmin, schoolYear]);
 
   useEffect(() => {
     const fetchWorkshops = async () => {
@@ -84,7 +84,7 @@ export default function AdminWorkshopsDashboard() {
     };
 
     fetchWorkshops();
-  }, [isAuthenticated, isAdmin, filter, schoolYear]);
+  }, [get, isAuthenticated, isAdmin, filter, schoolYear]);
 
   // Générer les options d'années scolaires (de 2020 jusqu'à l'année en cours)
   const currentYear = new Date().getFullYear();

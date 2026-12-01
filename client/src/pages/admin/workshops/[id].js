@@ -57,7 +57,7 @@ export default function AdminWorkshopDetail() {
     };
 
     fetchWorkshop();
-  }, [isAuthenticated, isAdmin, id]);
+  }, [get, isAuthenticated, isAdmin, id]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

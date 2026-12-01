@@ -29,7 +29,7 @@ export default function ConfirmClearancePage() {
       })
       .catch((err) => toast.error(err.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, isAuthenticated]);
+  }, [get, id, isAuthenticated]);
 
   const handleConfirm = async () => {
     try {

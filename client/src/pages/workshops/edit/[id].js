@@ -73,7 +73,7 @@ export default function EditWorkshop() {
     };
 
     fetchWorkshop();
-  }, [isAuthenticated, id, router]);
+  }, [get, isAuthenticated, id, router]);
 
   const validateGithubUrl = async (url) => {
     if (!url) {

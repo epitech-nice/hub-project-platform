@@ -84,7 +84,7 @@ export default function AdminDashboard() {
     get("/api/projects/stats", schoolYear ? { schoolYear } : {})
       .then((r) => setStats(r.data))
       .catch(() => {});
-  }, [isAuthenticated, isAdmin, schoolYear]);
+  }, [get, isAuthenticated, isAdmin, schoolYear]);
 
   const fetchProjects = useCallback(async (page) => {
     try {
@@ -100,7 +100,7 @@ export default function AdminDashboard() {
     } catch (error) {
       console.error("Erreur lors de la récupération des projets:", error);
     }
-  }, [filter, searchTerm, schoolYear]);
+  }, [get, filter, searchTerm, schoolYear]);
 
   useEffect(() => {
     if (!isAuthenticated || !isAdmin) return;

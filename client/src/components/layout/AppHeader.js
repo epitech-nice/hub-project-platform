@@ -125,7 +125,7 @@ export default function AppHeader() {
       } catch {}
     };
     fetchSimulated();
-  }, [isAuthenticated]);
+  }, [get, isAuthenticated]);
 
   // Piscine idéation : mêmes liens en desktop et en mobile
   const ideationItems = [

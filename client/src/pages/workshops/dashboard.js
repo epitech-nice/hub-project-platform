@@ -55,7 +55,7 @@ export default function WorkshopsDashboard() {
       }
     };
     fetchWorkshops();
-  }, [isAuthenticated]);
+  }, [get, isAuthenticated]);
 
   const handleDelete = async (workshopId) => {
     if (!window.confirm("Êtes-vous sûr de vouloir supprimer ce workshop ? Cette action est irréversible.")) return;
