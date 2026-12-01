@@ -7,31 +7,20 @@ const Idea = require('../../models/Idea');
 const IdeationSettings = require('../../models/IdeationSettings');
 const RosterEntry = require('../../models/RosterEntry');
 const archiver = require('archiver');
-const { countWords, escapeRegex, sanitizeFileName } = require('../../utils/ideation');
+const { escapeRegex, sanitizeFileName } = require('../../utils/ideation');
+const {
+  queryString,
+  queryBool,
+  parsePagination,
+  parseTitle,
+  parseDescription,
+  parseLabel,
+} = require('../../utils/ideationInput');
 const { storageDirFor, IDEA_STORAGE_ROOT } = require('../../utils/fileSignature');
 const { toDetail } = require('./serializers');
 
-const TITLE_MAX = 80;
-const LABEL_MAX = 80;
-const DESCRIPTION_MAX_WORDS = 50;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
-const MAX_PAGE = 10000;
-
-// Valeur de query : chaîne uniquement (objets et tableaux refusés, jamais transmis à Mongo)
-const queryString = (value, name) => {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'string') throw new ErrorResponse(`Paramètre invalide : ${name}`, 400);
-  return value;
-};
-
-// 'true' / 'false' uniquement
-const queryBool = (value, name) => {
-  const v = queryString(value, name);
-  if (v === undefined) return undefined;
-  if (v !== 'true' && v !== 'false') throw new ErrorResponse(`Paramètre invalide : ${name}`, 400);
-  return v === 'true';
-};
 
 // Un id d'idée ou de lien doit être un ObjectId canonique (24 hex), sinon 404
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
@@ -204,13 +193,7 @@ exports.listAdmin = asyncHandler(async (req, res) => {
   const q = queryString(req.query.q, 'q');
   const hasDeck = queryBool(req.query.hasDeck, 'hasDeck');
   const hasLinks = queryBool(req.query.hasLinks, 'hasLinks');
-  const limitRaw = queryString(req.query.limit, 'limit');
-  const pageRaw = queryString(req.query.page, 'page');
-
-  const limitParam = parseInt(limitRaw, 10);
-  const pageParam = parseInt(pageRaw, 10);
-  const limit = Number.isNaN(limitParam) ? DEFAULT_LIMIT : Math.min(Math.max(limitParam, 1), MAX_LIMIT);
-  const page = Number.isNaN(pageParam) ? 1 : Math.min(Math.max(pageParam, 1), MAX_PAGE);
+  const { limit, page } = parsePagination(req.query, { defaultLimit: DEFAULT_LIMIT, maxLimit: MAX_LIMIT });
 
   const filter = {};
   if (hasDeck !== undefined) filter['deck.versions.0'] = { $exists: hasDeck };
@@ -311,23 +294,8 @@ exports.moderateIdea = asyncHandler(async (req, res) => {
   if (title === undefined && description === undefined) {
     throw new ErrorResponse('Titre ou description requis', 400);
   }
-  if (title !== undefined) {
-    if (typeof title !== 'string' || !title.trim()) throw new ErrorResponse('Le titre est requis', 400);
-    const clean = title.trim();
-    if ([...clean].length > TITLE_MAX) {
-      throw new ErrorResponse(`Le titre ne doit pas dépasser ${TITLE_MAX} caractères`, 400);
-    }
-    set.title = clean;
-  }
-  if (description !== undefined) {
-    if (typeof description !== 'string' || !description.trim()) {
-      throw new ErrorResponse('La description est requise', 400);
-    }
-    if (countWords(description) > DESCRIPTION_MAX_WORDS) {
-      throw new ErrorResponse(`La description ne doit pas dépasser ${DESCRIPTION_MAX_WORDS} mots`, 400);
-    }
-    set.description = description.trim();
-  }
+  if (title !== undefined) set.title = parseTitle(title);
+  if (description !== undefined) set.description = parseDescription(description);
   set.lastActivityAt = new Date();
 
   let updated;
@@ -382,12 +350,7 @@ exports.updateLink = asyncHandler(async (req, res) => {
   assertId(req.params.id, 'Idée introuvable');
   assertId(req.params.linkId, 'Lien introuvable');
 
-  const { label } = req.body || {};
-  if (typeof label !== 'string' || !label.trim()) throw new ErrorResponse('Le libellé est requis', 400);
-  const clean = label.trim();
-  if ([...clean].length > LABEL_MAX) {
-    throw new ErrorResponse(`Le libellé ne doit pas dépasser ${LABEL_MAX} caractères`, 400);
-  }
+  const clean = parseLabel((req.body || {}).label);
 
   const updated = await Idea.findOneAndUpdate(
     { _id: req.params.id, 'day2Links._id': req.params.linkId },
