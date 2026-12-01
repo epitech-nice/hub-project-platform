@@ -17,6 +17,7 @@ const {
   parseLabel,
 } = require('../../utils/ideationInput');
 const { storageDirFor, IDEA_STORAGE_ROOT } = require('../../utils/fileSignature');
+const { resolveStoredPath } = require('../../utils/ideaStorage');
 const { toDetail } = require('./serializers');
 
 const DEFAULT_LIMIT = 50;
@@ -59,23 +60,15 @@ const toRow = (idea) => ({
 // Supprime les fichiers listés. Chemin reconstruit depuis l'_id de l'idée ; un nom stocké
 // qui sortirait du dossier est ignoré, un fichier absent aussi.
 const removeStoredFiles = async (ideaId, versions) => {
-  const dir = path.resolve(storageDirFor(ideaId));
   for (const v of versions || []) {
-    const full = path.resolve(dir, String(v.storedName));
-    if (!full.startsWith(dir + path.sep)) continue;
+    const full = resolveStoredPath(ideaId, v.storedName);
+    if (!full) continue;
     try {
       await fs.promises.unlink(full);
     } catch (e) {
       // déjà absent
     }
   }
-};
-
-// Chemin d'un fichier stocké, ou null s'il sort du dossier de l'idée
-const resolveStored = (ideaId, storedName) => {
-  const dir = path.resolve(storageDirFor(ideaId));
-  const full = path.resolve(dir, String(storedName));
-  return full.startsWith(dir + path.sep) ? full : null;
 };
 
 const EXPORT_EXTS = ['.pdf', '.pptx'];
@@ -151,7 +144,7 @@ exports.exportDecks = asyncHandler(async (req, res) => {
           const current = versions.reduce((best, v) => (v.number > best.number ? v : best));
 
           const ext = path.extname(String(current.storedName)).toLowerCase();
-          const full = EXPORT_EXTS.includes(ext) ? resolveStored(idea._id.toString(), current.storedName) : null;
+          const full = EXPORT_EXTS.includes(ext) ? resolveStoredPath(idea._id.toString(), current.storedName) : null;
           let ok = false;
           if (full) {
             try {

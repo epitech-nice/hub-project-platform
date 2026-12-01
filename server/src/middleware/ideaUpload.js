@@ -5,19 +5,11 @@ const fs = require('fs');
 const crypto = require('crypto');
 const ErrorResponse = require('../utils/errorResponse');
 const { detectFileType, storageDirFor, IDEA_FILE_RULES, EXT_TYPE } = require('../utils/fileSignature');
+const { removeFileQuietly } = require('../utils/ideaStorage');
 
 const KIND_LABELS = { logo: 'PNG, JPG ou SVG', deck: 'PPTX ou PDF' };
 
 const limitLabel = (bytes) => `${Math.round(bytes / (1024 * 1024))} Mo`;
-
-const removeQuietly = (filePath) => {
-  if (!filePath) return;
-  try {
-    fs.unlinkSync(filePath);
-  } catch (e) {
-    // fichier déjà absent
-  }
-};
 
 const MAX_STORED_NAME = 100;
 const MAX_ORIGINAL_NAME = 255;
@@ -72,7 +64,7 @@ const ideaUpload = (kind) => {
   return (req, res, next) => {
     upload(req, res, (err) => {
       if (err) {
-        removeQuietly(req.file && req.file.path);
+        removeFileQuietly(req.file && req.file.path);
         if (err instanceof multer.MulterError) {
           if (err.code === 'LIMIT_FILE_SIZE') {
             return next(new ErrorResponse(`Fichier trop volumineux (${limitLabel(rules.maxSize)} maximum)`, 400));
@@ -93,12 +85,12 @@ const ideaUpload = (kind) => {
         const buf = ext === '.svg' ? fs.readFileSync(filePath) : readHead(filePath, 512);
         detected = detectFileType(buf);
       } catch (e) {
-        removeQuietly(filePath);
+        removeFileQuietly(filePath);
         return next(new ErrorResponse('Fichier illisible', 400));
       }
 
       if (!detected || detected !== expected || !rules.types.includes(detected)) {
-        removeQuietly(filePath);
+        removeFileQuietly(filePath);
         if (ext === '.svg') {
           return next(new ErrorResponse('Ce fichier SVG contient du code actif ou un contenu non autorisé', 400));
         }
