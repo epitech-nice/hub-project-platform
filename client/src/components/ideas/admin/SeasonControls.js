@@ -1,6 +1,6 @@
 // components/ideas/admin/SeasonControls.js
 // Réglages de saison : date limite, export ZIP des decks, purge de fin de saison
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Button from '../../ui/Button';
 import Input from '../../ui/Input';
 import Checkbox from '../../ui/Checkbox';
@@ -51,7 +51,7 @@ export default function SeasonControls({ onPurged }) {
   // Purge
   const [purgeOpen, setPurgeOpen] = useState(false);
 
-  const loadSettings = async () => {
+  const loadSettings = useCallback(async () => {
     const requestId = ++settingsRef.current;
     setSettingsLoading(true);
     setDeadlineError(null);
@@ -67,13 +67,11 @@ export default function SeasonControls({ onPurged }) {
     } finally {
       if (requestId === settingsRef.current) setSettingsLoading(false);
     }
-  };
+  }, [get]);
 
   useEffect(() => {
     loadSettings();
-    // get n'est pas mémorisé : loadSettings l'utilise sans être une dépendance
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadSettings]);
 
   const saveDeadline = async (value, kind) => {
     setDeadlineBusy(kind);

@@ -1,5 +1,5 @@
 // pages/idees/mes-idees.js — mes idées (avec mon rôle) et mes invitations en attente
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -36,13 +36,7 @@ export default function MyIdeas() {
     if (!authLoading && !isAuthenticated) router.push('/');
   }, [isAuthenticated, authLoading, router]);
 
-  useEffect(() => {
-    if (isAuthenticated) fetchAll();
-    // get n'est pas mémorisé : volontairement absent des dépendances
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated]);
-
-  const fetchAll = async () => {
+  const fetchAll = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
@@ -59,7 +53,11 @@ export default function MyIdeas() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [get]);
+
+  useEffect(() => {
+    if (isAuthenticated) fetchAll();
+  }, [isAuthenticated, fetchAll]);
 
   const respond = async (invitation, action) => {
     setActing(`${invitation.ideaId}-${action}`);

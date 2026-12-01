@@ -34,6 +34,8 @@ export default function HashtagInput({
   const requestRef = useRef(0);
 
   const prefix = normalizeHashtag(text);
+  // Les hashtags normalisés ne contiennent pas de virgule : la clé se découpe sans perte
+  const valueKey = value.join(',');
 
   // Suggestions : préfixe normalisé, anti-rebond 250 ms, réponses périmées ignorées
   useEffect(() => {
@@ -41,12 +43,13 @@ export default function HashtagInput({
       setSuggestions([]);
       return undefined;
     }
+    const selected = valueKey ? valueKey.split(',') : [];
     const requestId = ++requestRef.current;
     const timer = setTimeout(async () => {
       try {
         const res = await get('/api/ideas/hashtags', { prefix });
         if (requestId !== requestRef.current) return;
-        const list = Array.isArray(res.data) ? res.data.filter((t) => !value.includes(t)) : [];
+        const list = Array.isArray(res.data) ? res.data.filter((t) => !selected.includes(t)) : [];
         setSuggestions(list);
         setActive(-1);
       } catch (e) {
@@ -54,9 +57,7 @@ export default function HashtagInput({
       }
     }, 250);
     return () => clearTimeout(timer);
-    // get n'est pas mémorisé : volontairement absent des dépendances
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefix, disabled, value.join(',')]);
+  }, [get, prefix, disabled, valueKey]);
 
   const add = (raw) => {
     const cleaned = String(raw || '').trim();

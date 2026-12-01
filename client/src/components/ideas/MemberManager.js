@@ -96,9 +96,7 @@ export default function MemberManager({ idea, disabled = false, onUpdated }) {
       }
     }, 300);
     return () => clearTimeout(timer);
-    // get n'est pas mémorisé : volontairement absent des dépendances
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [term, disabled]);
+  }, [get, term, disabled]);
 
   const invite = async (user) => {
     setInviting(user._id);

@@ -1,7 +1,7 @@
 // components/ideas/admin/useIdeaDetail.js
 // Détail d'une idée (GET /api/ideas/:id) pour les dialogues staff : un admin voit
 // les idées masquées, les emails, les liens avec leur _id et unlockedUntil.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApi } from '../../../hooks/useApi';
 import { errorText } from '../../../lib/ideation';
 
@@ -12,7 +12,7 @@ export default function useIdeaDetail(ideaId, open) {
   const [error, setError] = useState(null);
   const requestRef = useRef(0);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const requestId = ++requestRef.current;
     setLoading(true);
     setError(null);
@@ -27,7 +27,7 @@ export default function useIdeaDetail(ideaId, open) {
     } finally {
       if (requestId === requestRef.current) setLoading(false);
     }
-  };
+  }, [get, ideaId]);
 
   useEffect(() => {
     if (!open || !ideaId) {
@@ -39,9 +39,7 @@ export default function useIdeaDetail(ideaId, open) {
       return;
     }
     load();
-    // get n'est pas mémorisé : load l'utilise sans être une dépendance
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ideaId, open]);
+  }, [ideaId, open, load]);
 
   return { idea, setIdea, loading, error, reload: load };
 }

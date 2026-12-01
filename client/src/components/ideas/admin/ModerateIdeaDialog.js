@@ -80,6 +80,8 @@ export default function ModerateIdeaDialog({ row, onClose, onChanged }) {
     if (!idea) return;
     setTitle(idea.title || '');
     setDescription(idea.description || '');
+    // Volontaire : le formulaire n'est réinitialisé qu'au chargement d'une autre idée, pas à chaque
+    // mise à jour du détail (sinon une modification en cours serait écrasée)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadedId]);
 
