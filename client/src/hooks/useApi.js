@@ -1,13 +1,10 @@
 // hooks/useApi.js
-import { useState } from "react";
+import { useState, useMemo, useCallback } from "react";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
 
-export const useApi = () => {
-  const { token } = useAuth();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
+// Client axios lié à un jeton : recréé seulement quand le jeton change
+const createClient = (token) => {
   const api = axios.create({
     baseURL: process.env.NEXT_PUBLIC_API_URL,
   });
@@ -38,85 +35,46 @@ export const useApi = () => {
     }
   );
 
-  // Méthode GET
-  const get = async (url, params = {}) => {
-    setLoading(true);
-    setError(null);
+  return api;
+};
 
-    try {
-      const response = await api.get(url, { params });
-      return response.data;
-    } catch (err) {
-      setError(err.message);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
+// Les méthodes get/post/patch/put/delete gardent la même identité tant que le jeton ne change
+// pas : elles peuvent figurer dans les dépendances de useEffect et useCallback.
+export const useApi = () => {
+  const { token } = useAuth();
+  // Nombre de requêtes en cours : `loading` reste vrai tant que l'une d'elles n'est pas terminée
+  const [pending, setPending] = useState(0);
+  const [error, setError] = useState(null);
 
-  // Méthode POST
-  const post = async (url, data = {}) => {
-    setLoading(true);
-    setError(null);
+  const api = useMemo(() => createClient(token), [token]);
 
-    try {
-      const response = await api.post(url, data);
-      return response.data;
-    } catch (err) {
-      setError(err.message);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
+  const run = useCallback(
+    async (call) => {
+      setPending((n) => n + 1);
+      setError(null);
 
-  // Méthode PATCH
-  const patch = async (url, data = {}) => {
-    setLoading(true);
-    setError(null);
+      try {
+        const response = await call(api);
+        return response.data;
+      } catch (err) {
+        setError(err.message);
+        throw err;
+      } finally {
+        setPending((n) => n - 1);
+      }
+    },
+    [api]
+  );
 
-    try {
-      const response = await api.patch(url, data);
-      return response.data;
-    } catch (err) {
-      setError(err.message);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Méthode PUT
-  const put = async (url, data = {}) => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await api.put(url, data);
-      return response.data;
-    } catch (err) {
-      setError(err.message);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Méthode DELETE (corps JSON facultatif, ex. confirmation de purge)
-  const deleteRequest = async (url, data) => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await api.delete(url, data === undefined ? undefined : { data });
-      return response.data;
-    } catch (err) {
-      setError(err.message);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
+  const get = useCallback((url, params = {}) => run((c) => c.get(url, { params })), [run]);
+  const post = useCallback((url, data = {}) => run((c) => c.post(url, data)), [run]);
+  const patch = useCallback((url, data = {}) => run((c) => c.patch(url, data)), [run]);
+  const put = useCallback((url, data = {}) => run((c) => c.put(url, data)), [run]);
+  // Corps JSON facultatif, ex. confirmation de purge
+  const deleteRequest = useCallback(
+    (url, data) => run((c) => c.delete(url, data === undefined ? undefined : { data })),
+    [run]
+  );
 
   return {
     get,
@@ -124,7 +82,7 @@ export const useApi = () => {
     patch,
     put,
     delete: deleteRequest,
-    loading,
+    loading: pending > 0,
     error,
   };
 };
