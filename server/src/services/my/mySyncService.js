@@ -393,6 +393,5 @@ module.exports = {
   extractExistingAssessment,
   buildActivityPayload,
   runSync,
-  CONFIRMED_SESSION_MESSAGE,
   LOCK_DURATION_MS,
 };

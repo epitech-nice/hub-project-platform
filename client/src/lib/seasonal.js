@@ -1,4 +1,4 @@
-export function getActiveSeason(date = new Date()) {
+function getActiveSeason(date = new Date()) {
   const m = date.getMonth() + 1;
   const d = date.getDate();
   // Noël : 1er décembre - 5 janvier
