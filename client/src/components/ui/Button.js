@@ -1,4 +1,5 @@
 import { forwardRef } from 'react';
+import Link from 'next/link';
 import { cn } from '../../lib/cn';
 
 const VARIANTS = {
@@ -43,6 +44,8 @@ const Button = forwardRef(function Button(
   ref
 ) {
   const isDisabled = disabled || loading;
+  // 'a' ou le composant Link de Next : même rendu d'ancre, mêmes attributs
+  const isAnchor = Tag === 'a' || Tag === Link;
 
   const base =
     'inline-flex items-center justify-center gap-2 rounded-md font-medium ' +
@@ -52,11 +55,11 @@ const Button = forwardRef(function Button(
     'min-h-[40px] md:min-h-0';
 
   const disabledLinkClass =
-    Tag === 'a' && isDisabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : '';
+    isAnchor && isDisabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : '';
 
   const classes = cn(base, VARIANTS[variant] ?? VARIANTS.primary, SIZES[size] ?? SIZES.md, disabledLinkClass, className);
 
-  const linkProps = Tag === 'a' ? { href: isDisabled ? undefined : href, tabIndex: isDisabled ? -1 : undefined } : {};
+  const linkProps = isAnchor ? { href: isDisabled ? undefined : href, tabIndex: isDisabled ? -1 : undefined } : {};
   const buttonProps = Tag === 'button' ? { type: 'button', disabled: isDisabled } : {};
 
   return (

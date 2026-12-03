@@ -154,9 +154,7 @@ export default function IdeaDetail() {
         title={notFound ? 'Idée introuvable' : "L'idée n'a pas pu être chargée"}
         sub={notFound ? "Cette idée n'existe pas, a été retirée ou n'est pas encore visible." : loadError.message}
         action={
-          <Link href="/idees" legacyBehavior passHref>
-            <Button as="a" variant="outline">Retour au catalogue</Button>
-          </Link>
+          <Button as={Link} href="/idees" variant="outline">Retour au catalogue</Button>
         }
       />,
       'Idée introuvable'
@@ -210,9 +208,7 @@ export default function IdeaDetail() {
             {locked ? (
               <Button variant="outline" disabled>Modifier</Button>
             ) : (
-              <Link href={`/idees/${idea._id}/modifier`} legacyBehavior passHref>
-                <Button as="a">Modifier</Button>
-              </Link>
+              <Button as={Link} href={`/idees/${idea._id}/modifier`}>Modifier</Button>
             )}
           </div>
         )}
