@@ -48,10 +48,3 @@ Thumbs.db
 .superpowers/
 
 # Agent imprimante
-printer-agent/config.yaml
-printer-agent/config.json
-printer-agent/state.json
-printer-agent/agent.lock
-printer-agent/*.log*
-printer-agent/downloads/
-printer-agent/.venv/

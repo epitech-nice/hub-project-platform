@@ -61,12 +61,7 @@ hub-project-platform/
 │   │   │   ├── users.js
 │   │   │   ├── simulatedProjects.js
 │   │   │   ├── simulatedCycles.js
-│   │   │   ├── simulatedEnrollments.js
-│   │   │   ├── printPrinters.js     # CRUD imprimantes (admin)
-│   │   │   ├── printWhitelist.js    # Autorisations étudiant/imprimante
-│   │   │   ├── printAccessRequests.js
-│   │   │   ├── printJobs.js         # Soumission/suivi jobs d'impression
-│   │   │   └── printAgent.js        # Endpoints pull consommés par printer-agent
+│   │   │   └── simulatedEnrollments.js
 │   │   ├── controllers/
 │   │   │   ├── projectController.js
 │   │   │   ├── workshopController.js
@@ -75,12 +70,6 @@ hub-project-platform/
 │   │   │   │   ├── projectController.js
 │   │   │   │   ├── cycleController.js
 │   │   │   │   └── enrollmentController.js
-│   │   │   └── print/
-│   │   │       ├── printerController.js
-│   │   │       ├── whitelistController.js
-│   │   │       ├── accessRequestController.js
-│   │   │       ├── jobController.js
-│   │   │       └── agentController.js
 │   │   ├── models/
 │   │   │   ├── User.js
 │   │   │   ├── Project.js
@@ -88,15 +77,9 @@ hub-project-platform/
 │   │   │   ├── SimulatedProject.js
 │   │   │   ├── SimulatedEnrollment.js
 │   │   │   ├── SimulatedCycle.js
-│   │   │   ├── ToolReport.js        # Signalement d'anomalie outil (en prod depuis mai 2026)
-│   │   │   ├── Printer.js
-│   │   │   ├── PrintJob.js
-│   │   │   ├── PrintAuthorization.js
-│   │   │   └── PrintAccessRequest.js
+│   │   │   └── ToolReport.js        # Signalement d'anomalie outil (en prod depuis mai 2026)
 │   │   ├── middleware/
 │   │   │   ├── auth.js
-│   │   │   ├── printerAuth.js       # Auth imprimante (headers x-printer-id / x-api-key)
-│   │   │   ├── printJobUpload.js    # Multer — fichiers .gcode (200 Mo max)
 │   │   │   └── upload.js            # Multer — PDF sujets Simulated
 │   │   ├── services/
 │   │   │   ├── emailService.js
@@ -105,28 +88,16 @@ hub-project-platform/
 │   │   │   ├── apiKey.js
 │   │   │   ├── backgroundJobs.js
 │   │   │   ├── constants.js
-│   │   │   ├── errorResponse.js
-│   │   │   └── printerScheduler.js  # Détection imprimante offline / auto-fail des jobs en cours
+│   │   │   └── errorResponse.js
 │   │   └── config/
 │   │       └── passport.js
 │   ├── uploads/
 │   │   └── simulated-subjects/      # PDF uploadés (volume Docker en prod)
 │   ├── storage/
-│   │   └── print-jobs/              # Fichiers .gcode uploadés (pas de volume Docker dédié en prod)
+│   │   └── ideas/                   # Fichiers des idées de la piscine (volume Docker ideas_data en prod)
 │   ├── Dockerfile
 │   ├── Dockerfile.prod
 │   └── package.json
-│
-├── printer-agent/                   # Agent Python déployé sur chaque imprimante (via Rinkhals)
-│   ├── agent/
-│   │   ├── main.py                  # Boucle de polling (`--loop`) + CLI
-│   │   ├── hub_client.py            # Client vers les endpoints /api/print/agent/*
-│   │   ├── moonraker_client.py      # Client Moonraker (statut imprimante, jobs)
-│   │   └── state.py
-│   ├── rinkhals-app/                # Packaging "app" custom Rinkhals (app.sh + app.json)
-│   ├── tests/
-│   ├── config.example.json
-│   └── README.md
 │
 ├── docs/                            # Documentation segmentée
 ├── docker-compose.yml               # Dev
@@ -179,4 +150,3 @@ hub-project-platform/
 |------------|------|
 | Passport.js + passport-microsoft (OAuth) | Authentification via compte Microsoft (Epitech) |
 | Resend | Envoi des emails transactionnels (changements de statut, relances) |
-| Rinkhals | Firmware custom pour les imprimantes 3D Anycubic Kobra ; expose l'accès SSH/Moonraker consommé par `printer-agent/` sur les 3 imprimantes du Hub. Voir [rinkhals-community/Rinkhals](https://github.com/rinkhals-community/Rinkhals) et `docs/printer-onboarding.md` pour le flashage/déploiement. |

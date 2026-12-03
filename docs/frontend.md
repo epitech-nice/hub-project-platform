@@ -146,31 +146,15 @@ canRelaunch = phase === 2 && credits !== null && ["approved","completed"].includ
 
 ---
 
-## Pages — Impression 3D
-
-### `/print` — Soumission d'impression 3D
-Formulaire de soumission d'un fichier `.gcode` vers une imprimante disponible (Kobra 3 / Kobra 3 Max), et historique des impressions de l'utilisateur avec statut (en attente, envoyée, en cours, terminée, échec, refusée — message d'erreur affiché si échec). Le rendu dépend de l'autorisation d'impression de l'utilisateur (`authorized`) : `false` (liste noire/bloqué) affiche un message d'interdiction sans aucun bouton de demande ; `null` (jamais demandé) affiche soit un bouton de demande d'accès, soit l'état "en attente" si une demande est déjà en cours ; `true` (autorisé) affiche le formulaire de soumission normal. Accessible à tout utilisateur authentifié (redirige vers `/` sinon) ; la soumission effective reste conditionnée à une autorisation whitelist côté backend.
-
-### `/print/printers/[id]/confirm-clearance` — Confirmation de libération d'imprimante
-Page accédée via le QR code collé sur l'imprimante : l'étudiant y certifie que le plateau d'impression est vide pour remettre la machine à disposition. Affiche un lien de connexion si non authentifié, sinon un bouton de confirmation avec avertissement sur les fausses déclarations. Accessible à tout utilisateur authentifié.
-
-### `/admin/print` — Administration Impression 3D
-Gestion des imprimantes (création, affichage du QR code de libération, régénération de clé API, activation/désactivation avec note obligatoire), de la liste blanche des étudiants autorisés (autoriser/bloquer avec justification obligatoire, révocation), des demandes d'accès en attente, et journal de toutes les impressions soumises (avec motif de refus le cas échéant). Réservée aux administrateurs.
-
-### `/admin/print/printers/[id]/qr` — QR code imprimante (à imprimer)
-Page minimaliste affichant en grand le QR code de libération d'une imprimante (récupéré via l'API admin authentifiée, chargé en `blob`), destinée à être imprimée et collée sur la machine ; pointe vers `/print/printers/[id]/confirm-clearance`. Réservée aux administrateurs.
-
----
-
 ## Composants Réutilisables
 
 ### `Header.js` / `AppHeader.js`
 `Header.js` réexporte désormais `AppHeader.js`, qui contient l'implémentation réelle. Barre de navigation sticky en 3 colonnes (voir section Design System) :
 - **Soumettre un projet** (dropdown) : sous-sections Projets, Workshops et Simulated (avec libellé dynamique du cycle Simulated en cours si applicable), plus les liens admin correspondants pour les administrateurs.
-- **Hub** (dropdown) : Inventaire, Impression 3D, plus les liens admin correspondants.
+- **Hub** (dropdown) : Inventaire, plus le lien admin correspondant.
 - Lien direct **Glossaire**.
 
-Panneau `MobileNavPanel.js` (burger) sur mobile : sections à plat (Projets, Workshops, Simulated, Hub, Impression 3D), mais avec un regroupement différent du desktop — Glossaire rejoint le groupe Hub (absent du dropdown Hub desktop, où il n'apparaît pas du tout puisque Glossaire est un lien autonome à côté des dropdowns), et Impression 3D en devient sa propre section de premier niveau au lieu d'être une sous-section de Hub.
+Panneau `MobileNavPanel.js` (burger) sur mobile : sections à plat (Projets, Workshops, Simulated, Idéation, Hub), mais avec un regroupement différent du desktop — Glossaire rejoint le groupe Hub (absent du dropdown Hub desktop, où il n'apparaît pas du tout puisque Glossaire est un lien autonome à côté des dropdowns).
 
 ### `Footer.js`
 Pied de page avec copyright.
