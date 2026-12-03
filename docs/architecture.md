@@ -34,13 +34,10 @@ hub-project-platform/
 │   │   │           └── enrollments/[id].js
 │   │   ├── components/
 │   │   │   ├── layout/
-│   │   │   │   ├── Header.js        # Navigation avec menu Simulated
+│   │   │   │   ├── AppHeader.js     # Navigation (projets, workshops, simulated, idéation, hub)
 │   │   │   │   └── Footer.js
 │   │   │   ├── ProjectForm.js
-│   │   │   ├── WorkshopForm.js
-│   │   │   ├── ProjectCard.js
-│   │   │   ├── WorkshopCard.js
-│   │   │   └── ThemeSwitcher.js
+│   │   │   └── WorkshopForm.js
 │   │   ├── context/
 │   │   │   └── AuthContext.js
 │   │   ├── hooks/

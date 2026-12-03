@@ -5,10 +5,10 @@
 export const TITLE_MAX = 80;
 export const DESCRIPTION_MAX_WORDS = 50;
 export const MIN_HASHTAGS = 3;
-export const HASHTAG_MAX_LENGTH = 30;
+const HASHTAG_MAX_LENGTH = 30;
 export const LINKS_MAX = 10;
 export const LINK_LABEL_MAX = 80;
-export const LINK_MAX_LENGTH = 2048;
+const LINK_MAX_LENGTH = 2048;
 export const GROUP_MAX = 6;
 export const GROUP_MIN = 3;
 export const CATALOGUE_PAGE_SIZE = 24;
@@ -64,8 +64,6 @@ export const checkFile = (file, kind) => {
   }
   return null;
 };
-
-export const isSvgName = (name) => extensionOf(name) === '.svg';
 
 // https seulement, sans identifiants, hôte public : même logique que validateLink du serveur
 export const validateLinkUrl = (raw) => {

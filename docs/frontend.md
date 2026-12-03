@@ -25,7 +25,7 @@ Définis dans `client/src/styles/globals.css`, sous forme de triplets RGB (utili
 | `--text` | `15 23 42` | `241 245 249` |
 | `--primary` | `59 130 246` | `96 165 250` |
 
-D'autres jeux de tokens couvrent les couleurs de statut (`--status-pending-bg/text`, `--status-approved-bg/text`, etc., déjà utilisées par les badges — voir `ProjectCard.js`/`WorkshopCard.js` ci-dessous), les ombres (`--shadow-sm/md/lg`), et des thèmes saisonniers optionnels (classes `.christmas`, `.spring`) qui ne redéfinissent que `--primary`/`--accent`.
+D'autres jeux de tokens couvrent les couleurs de statut (`--status-pending-bg/text`, `--status-approved-bg/text`, etc., déjà utilisées par les badges), les ombres (`--shadow-sm/md/lg`), et des thèmes saisonniers optionnels (classes `.christmas`, `.spring`) qui ne redéfinissent que `--primary`/`--accent`.
 
 ### Typographie
 Chargée via Google Fonts dans `client/src/pages/_document.js` : **Plus Jakarta Sans** (poids 400 à 800, police principale, variable `--font-sans`) et **JetBrains Mono** (poids 500, `--font-mono`).
@@ -34,7 +34,7 @@ Chargée via Google Fonts dans `client/src/pages/_document.js` : **Plus Jakarta 
 Composant de carte (`client/src/components/ui/BentoCard.js`) utilisé pour les grilles de type bento. Props : `span` (`normal`/`wide`/`tall`/`large`), `variant` (`default`/`highlight`/`ghost`), `hover` (bool, défaut `true`), `padding` (`default`/`compact`/`none`), `as` (tag HTML). Quand `hover` est actif, effet de survol : `-translate-y-1` + `shadow-lg` + `border-primary/40`.
 
 ### Navigation desktop en 3 colonnes
-`AppHeader.js` (voir aussi `Header.js` ci-dessous) organise la barre en 3 zones via `flex-1` de part et d'autre du contenu central : logo à gauche, nav desktop centrée, contrôles (thème saisonnier, bascule sombre/clair, connexion/déconnexion, burger mobile) à droite.
+`AppHeader.js` organise la barre en 3 zones via `flex-1` de part et d'autre du contenu central : logo à gauche, nav desktop centrée, contrôles (thème saisonnier, bascule sombre/clair, connexion/déconnexion, burger mobile) à droite.
 
 ---
 
@@ -148,8 +148,8 @@ canRelaunch = phase === 2 && credits !== null && ["approved","completed"].includ
 
 ## Composants Réutilisables
 
-### `Header.js` / `AppHeader.js`
-`Header.js` réexporte désormais `AppHeader.js`, qui contient l'implémentation réelle. Barre de navigation sticky en 3 colonnes (voir section Design System) :
+### `AppHeader.js`
+Barre de navigation sticky en 3 colonnes (voir section Design System) :
 - **Soumettre un projet** (dropdown) : sous-sections Projets, Workshops et Simulated (avec libellé dynamique du cycle Simulated en cours si applicable), plus les liens admin correspondants pour les administrateurs.
 - **Hub** (dropdown) : Inventaire, plus le lien admin correspondant.
 - Lien direct **Glossaire**.
@@ -168,10 +168,8 @@ Formulaire réutilisable création/édition projet.
 ### `WorkshopForm.js`
 Formulaire workshops : instructeurs, présentation, liens.
 
-### `ProjectCard.js` / `WorkshopCard.js`
-Cartes d'affichage avec badge statut coloré et actions contextuelles.
-
-**Couleurs de statut** :
+### Couleurs de statut
+Couleurs des badges de statut (`StatusBadge.js`) :
 | Statut | Couleur |
 |--------|---------|
 | `pending` | Bleu |
@@ -180,5 +178,3 @@ Cartes d'affichage avec badge statut coloré et actions contextuelles.
 | `rejected` | Rouge |
 | `completed` | Violet |
 
-### `ThemeSwitcher.js`
-Bascule sombre/clair avec persistance `localStorage` via `next-themes`.
