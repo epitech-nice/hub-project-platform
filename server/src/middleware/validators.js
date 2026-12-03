@@ -61,7 +61,7 @@ exports.validate = (req, res, next) => {
   }
 
   const extractedErrors = errors.array().map(err => ({
-    field: err.param,
+    field: err.path,
     message: err.msg
   }));
 
