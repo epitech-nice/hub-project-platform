@@ -1,5 +1,6 @@
 jest.mock('../../../utils/backgroundJobs');
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const request = require('supertest');
@@ -13,20 +14,20 @@ const PDF = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(1024, 0x20)])
 
 const filesNow = () => (fs.existsSync(SUBJECTS_DIR) ? fs.readdirSync(SUBJECTS_DIR) : []);
 
-describe('POST /api/simulated/catalog : dépôt du PDF du sujet (multer)', () => {
-  let before;
+// Jest exécute les fichiers de test en parallèle dans le même dossier réel : chaque fichier ne touche
+// qu'aux PDF dont le nom contient son identifiant, jamais à ceux d'un autre fichier de test.
+const RUN = `t${crypto.randomBytes(4).toString('hex')}`;
+const mine = () => filesNow().filter((f) => f.includes(RUN));
 
+describe('POST /api/simulated/catalog : dépôt du PDF du sujet (multer)', () => {
   beforeEach(() => {
-    before = new Set(filesNow());
     jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   // Ne jamais laisser de fichier de test dans le dossier de stockage
   afterEach(() => {
     jest.restoreAllMocks();
-    for (const f of filesNow()) {
-      if (!before.has(f)) fs.rmSync(path.join(SUBJECTS_DIR, f), { force: true });
-    }
+    for (const f of mine()) fs.rmSync(path.join(SUBJECTS_DIR, f), { force: true });
   });
 
   it('un admin dépose un PDF : projet créé, fichier stocké sous un nom sans caractère spécial', async () => {
@@ -35,10 +36,10 @@ describe('POST /api/simulated/catalog : dépôt du PDF du sujet (multer)', () =>
       .post('/api/simulated/catalog')
       .set(authHeader(admin))
       .field('title', 'Sujet avec PDF')
-      .attach('subjectFile', PDF, { filename: 'Sujet Éclair (v2).pdf', contentType: 'application/pdf' });
+      .attach('subjectFile', PDF, { filename: `${RUN} Éclair (v2).pdf`, contentType: 'application/pdf' });
 
     expect(res.status).toBe(201);
-    expect(res.body.data.subjectFile).toMatch(/^simulated-subjects\/\d+-sujet_+clair_+v2_\.pdf$/);
+    expect(res.body.data.subjectFile).toMatch(new RegExp(`^simulated-subjects/\\d+-${RUN}_+clair_+v2_\\.pdf$`));
     const stored = path.join(SUBJECTS_DIR, path.basename(res.body.data.subjectFile));
     expect(fs.readFileSync(stored).equals(PDF)).toBe(true);
   });
@@ -49,11 +50,11 @@ describe('POST /api/simulated/catalog : dépôt du PDF du sujet (multer)', () =>
       .post('/api/simulated/catalog')
       .set(authHeader(admin))
       .field('title', 'Mauvais type')
-      .attach('subjectFile', Buffer.from('juste du texte'), { filename: 'notes.txt', contentType: 'text/plain' });
+      .attach('subjectFile', Buffer.from('juste du texte'), { filename: `${RUN}-notes.txt`, contentType: 'text/plain' });
 
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.body.success).toBe(false);
-    expect(filesNow().filter((f) => !before.has(f))).toEqual([]);
+    expect(mine()).toEqual([]);
     expect(await SimulatedProject.countDocuments({ title: 'Mauvais type' })).toBe(0);
   });
 
@@ -64,11 +65,11 @@ describe('POST /api/simulated/catalog : dépôt du PDF du sujet (multer)', () =>
       .post('/api/simulated/catalog')
       .set(authHeader(admin))
       .field('title', 'Trop gros')
-      .attach('subjectFile', big, { filename: 'gros.pdf', contentType: 'application/pdf' });
+      .attach('subjectFile', big, { filename: `${RUN}-gros.pdf`, contentType: 'application/pdf' });
 
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.body.success).toBe(false);
-    expect(filesNow().filter((f) => !before.has(f))).toEqual([]);
+    expect(mine()).toEqual([]);
     expect(await SimulatedProject.countDocuments({ title: 'Trop gros' })).toBe(0);
   });
 
@@ -78,9 +79,9 @@ describe('POST /api/simulated/catalog : dépôt du PDF du sujet (multer)', () =>
       .post('/api/simulated/catalog')
       .set(authHeader(student))
       .field('title', 'Interdit')
-      .attach('subjectFile', PDF, { filename: 'a.pdf', contentType: 'application/pdf' });
+      .attach('subjectFile', PDF, { filename: `${RUN}-a.pdf`, contentType: 'application/pdf' });
 
     expect(res.status).toBe(403);
-    expect(filesNow().filter((f) => !before.has(f))).toEqual([]);
+    expect(mine()).toEqual([]);
   });
 });

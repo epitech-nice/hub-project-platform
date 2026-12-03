@@ -1,5 +1,6 @@
 jest.mock('../../../utils/backgroundJobs');
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
@@ -15,12 +16,17 @@ const UPLOADS_DIR = path.join(__dirname, '../../../../uploads');
 const PDF = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(512, 0x20)]);
 
 const filesNow = () => (fs.existsSync(SUBJECTS_DIR) ? fs.readdirSync(SUBJECTS_DIR) : []);
+
+// Jest exécute les fichiers de test en parallèle dans le même dossier réel : chaque fichier ne touche
+// qu'aux PDF dont le nom contient son identifiant, jamais à ceux d'un autre fichier de test.
+const RUN = `t${crypto.randomBytes(4).toString('hex')}`;
+const mine = () => filesNow().filter((f) => f.includes(RUN));
 const unknownId = () => new mongoose.Types.ObjectId().toString();
 
 const makeProject = (admin, overrides = {}) =>
   SimulatedProject.create({ title: 'Projet', isActive: true, createdBy: { userId: admin._id, name: admin.name }, ...overrides });
 
-const uploadPdf = (admin, title, filename = 'sujet.pdf') =>
+const uploadPdf = (admin, title, filename = `${RUN}-sujet.pdf`) =>
   request(app)
     .post('/api/simulated/catalog')
     .set(authHeader(admin))
@@ -28,19 +34,14 @@ const uploadPdf = (admin, title, filename = 'sujet.pdf') =>
     .attach('subjectFile', PDF, { filename, contentType: 'application/pdf' });
 
 describe('simulated catalog', () => {
-  let before;
-
   beforeEach(() => {
-    before = new Set(filesNow());
     jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   // Ne jamais laisser de fichier de test dans le dossier de stockage
   afterEach(() => {
     jest.restoreAllMocks();
-    for (const f of filesNow()) {
-      if (!before.has(f)) fs.rmSync(path.join(SUBJECTS_DIR, f), { force: true });
-    }
+    for (const f of mine()) fs.rmSync(path.join(SUBJECTS_DIR, f), { force: true });
   });
 
   // ───────────────────────────────────────────
@@ -130,7 +131,7 @@ describe('simulated catalog', () => {
 
       expect(res.status).toBe(400);
       expect(await SimulatedProject.countDocuments()).toBe(0);
-      expect(filesNow().filter((f) => !before.has(f))).toEqual([]);
+      expect(mine()).toEqual([]);
     });
   });
 
@@ -151,17 +152,17 @@ describe('simulated catalog', () => {
 
     it('replaces the PDF and deletes the previous file', async () => {
       const admin = await createAdmin();
-      const created = await uploadPdf(admin, 'Avec PDF', 'premier.pdf');
+      const created = await uploadPdf(admin, 'Avec PDF', `${RUN}-premier.pdf`);
       const oldFile = path.join(UPLOADS_DIR, created.body.data.subjectFile);
       expect(fs.existsSync(oldFile)).toBe(true);
 
       const res = await request(app)
         .put(`/api/simulated/catalog/${created.body.data._id}`)
         .set(authHeader(admin))
-        .attach('subjectFile', PDF, { filename: 'second.pdf', contentType: 'application/pdf' });
+        .attach('subjectFile', PDF, { filename: `${RUN}-second.pdf`, contentType: 'application/pdf' });
 
       expect(res.status).toBe(200);
-      expect(res.body.data.subjectFile).toMatch(/second\.pdf$/);
+      expect(res.body.data.subjectFile).toMatch(/-second\.pdf$/);
       expect(fs.existsSync(oldFile)).toBe(false);
       expect(fs.existsSync(path.join(UPLOADS_DIR, res.body.data.subjectFile))).toBe(true);
     });
@@ -174,12 +175,12 @@ describe('simulated catalog', () => {
       const unknown = await request(app)
         .put(`/api/simulated/catalog/${unknownId()}`)
         .set(authHeader(admin))
-        .attach('subjectFile', PDF, { filename: 'orphelin.pdf', contentType: 'application/pdf' });
+        .attach('subjectFile', PDF, { filename: `${RUN}-orphelin.pdf`, contentType: 'application/pdf' });
       const forbidden = await request(app).put(`/api/simulated/catalog/${project._id}`).set(authHeader(student)).send({ title: 'X' });
 
       expect(unknown.status).toBe(404);
       expect(forbidden.status).toBe(403);
-      expect(filesNow().filter((f) => !before.has(f))).toEqual([]);
+      expect(mine()).toEqual([]);
     });
   });
 
