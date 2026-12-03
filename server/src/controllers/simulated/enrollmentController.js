@@ -473,6 +473,8 @@ exports.toggleDoubleCycle = asyncHandler(async (req, res, next) => {
       ? SimulatedEnrollment.VALID_CREDITS_DOUBLE
       : SimulatedEnrollment.VALID_CREDITS_NORMAL;
     if (!validValues.includes(enrollment.credits)) {
+      // Les crédits remis à zéro ne comptent plus dans le cumul
+      enrollment.totalCredits = (enrollment.totalCredits || 0) - enrollment.credits;
       enrollment.credits = null;
     }
   }
@@ -506,12 +508,12 @@ exports.updateEnrollmentCredits = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse(`Valeur de crédits invalide. Valeurs acceptées : ${validValues.join(", ")}`, 400));
   }
 
+  // totalCredits cumule toutes les défenses, y compris celles des cycles précédents d'un enrollment
+  // relancé : on applique la différence plutôt que de le recalculer depuis le cycle courant.
+  const previousCredits = enrollment.credits || 0;
   enrollment.credits = Number(credits);
   enrollment.updatedAt = Date.now();
-
-  // Mettre à jour les totaux (simplification : le total devient simplement cette nouvelle valeur)
-  // Dans un système réel, on voudrait peut-être recalculer en fonction de l'historique
-  enrollment.totalCredits = enrollment.credits + (enrollment.phase1Credits || 0);
+  enrollment.totalCredits = (enrollment.totalCredits || 0) + enrollment.credits - previousCredits;
 
   enrollment.changeHistory.push({
     status: enrollment.status,
