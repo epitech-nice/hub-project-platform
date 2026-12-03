@@ -74,15 +74,15 @@ function NavLink({ href, children }) {
   const router = useRouter();
   const active = router.asPath === href;
   return (
-    <Link href={href}>
-      <a className={cn(
+    <Link
+      href={href}
+      className={cn(
         'text-sm font-medium px-1 py-0.5 rounded',
         'transition-colors duration-150 ease-smooth',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
         active ? 'text-white font-semibold' : 'text-white/75 hover:text-white'
       )}>
-        {children}
-      </a>
+      {children}
     </Link>
   );
 }
@@ -226,14 +226,14 @@ export default function AppHeader() {
         <div className="mx-auto flex h-14 max-w-7xl items-center px-4 sm:px-6">
           {/* Logo — left */}
           <div className="flex flex-1 items-center">
-            <Link href="/">
-              <a className="flex shrink-0 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded">
-                <img
-                  src="/images/logo-dark-mode-hub.png"
-                  alt="Hub Projets"
-                  className="h-8 w-auto"
-                />
-              </a>
+            <Link
+              href="/"
+              className="flex shrink-0 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded">
+              <img
+                src="/images/logo-dark-mode-hub.png"
+                alt="Hub Projets"
+                className="h-8 w-auto"
+              />
             </Link>
           </div>
 

@@ -154,7 +154,7 @@ export default function IdeaDetail() {
         title={notFound ? 'Idée introuvable' : "L'idée n'a pas pu être chargée"}
         sub={notFound ? "Cette idée n'existe pas, a été retirée ou n'est pas encore visible." : loadError.message}
         action={
-          <Link href="/idees" passHref>
+          <Link href="/idees" legacyBehavior passHref>
             <Button as="a" variant="outline">Retour au catalogue</Button>
           </Link>
         }
@@ -196,10 +196,10 @@ export default function IdeaDetail() {
           <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Hashtags">
             {(idea.hashtags || []).map((tag) => (
               <li key={tag}>
-                <Link href={`/idees?tags=${encodeURIComponent(tag)}`}>
-                  <a className="inline-block rounded-md border border-border bg-surface-2 px-2 py-0.5 font-mono text-xs text-text-muted hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
-                    #{tag}
-                  </a>
+                <Link
+                  href={`/idees?tags=${encodeURIComponent(tag)}`}
+                  className="inline-block rounded-md border border-border bg-surface-2 px-2 py-0.5 font-mono text-xs text-text-muted hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+                  #{tag}
                 </Link>
               </li>
             ))}
@@ -210,7 +210,7 @@ export default function IdeaDetail() {
             {locked ? (
               <Button variant="outline" disabled>Modifier</Button>
             ) : (
-              <Link href={`/idees/${idea._id}/modifier`} passHref>
+              <Link href={`/idees/${idea._id}/modifier`} legacyBehavior passHref>
                 <Button as="a">Modifier</Button>
               </Link>
             )}

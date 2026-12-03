@@ -170,10 +170,10 @@ export default function SuiviTab({ refreshKey = 0 }) {
       className: 'min-w-[14rem]',
       render: (value, row) => (
         <div className="flex flex-col items-start gap-1">
-          <Link href={`/idees/${encodeURIComponent(row._id)}`}>
-            <a className="font-medium text-text break-words hover:text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded">
-              {value}
-            </a>
+          <Link
+            href={`/idees/${encodeURIComponent(row._id)}`}
+            className="font-medium text-text break-words hover:text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded">
+            {value}
           </Link>
           {row.hidden && <Badge variant="neutral" size="sm">Masquée</Badge>}
         </div>

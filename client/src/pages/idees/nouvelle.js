@@ -174,10 +174,10 @@ export default function NewIdea() {
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              <Link href={`/idees/${partial.id}/modifier`} passHref>
+              <Link href={`/idees/${partial.id}/modifier`} legacyBehavior passHref>
                 <Button as="a">Réessayer depuis la modification</Button>
               </Link>
-              <Link href={`/idees/${partial.id}`} passHref>
+              <Link href={`/idees/${partial.id}`} legacyBehavior passHref>
                 <Button as="a" variant="outline">Voir la fiche</Button>
               </Link>
             </div>
@@ -223,7 +223,7 @@ export default function NewIdea() {
                   : ''}
               </p>
               <div className="flex gap-2">
-                <Link href="/idees" passHref>
+                <Link href="/idees" legacyBehavior passHref>
                   <Button as="a" variant="subtle">Annuler</Button>
                 </Link>
                 <Button type="submit" disabled={!canSubmit} loading={submitting}>

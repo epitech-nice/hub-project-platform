@@ -31,7 +31,7 @@ export function HashtagList({ tags = [], max, className = '' }) {
 export default function IdeaCard({ idea, badges }) {
   const count = idea.memberCount ?? 0;
   return (
-    <Link href={`/idees/${idea._id}`} passHref>
+    <Link href={`/idees/${idea._id}`} legacyBehavior passHref>
       <BentoCard
         as="a"
         padding="none"

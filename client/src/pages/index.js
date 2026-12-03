@@ -79,20 +79,20 @@ export default function Home() {
             </p>
             {isAuthenticated ? (
               <div className="flex flex-wrap gap-3">
-                <Link href="/dashboard">
-                  <a className="inline-flex items-center justify-center rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-blue-800 hover:bg-white/90 transition-colors">
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center justify-center rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-blue-800 hover:bg-white/90 transition-colors">
                     Accéder à mon tableau de bord
-                  </a>
                 </Link>
-                <Link href="/submit-project">
-                  <a className="inline-flex items-center justify-center rounded-lg border border-white/30 px-5 py-2.5 text-sm font-semibold text-white/90 hover:bg-white/10 transition-colors">
+                <Link
+                  href="/submit-project"
+                  className="inline-flex items-center justify-center rounded-lg border border-white/30 px-5 py-2.5 text-sm font-semibold text-white/90 hover:bg-white/10 transition-colors">
                     Soumettre un nouveau projet
-                  </a>
                 </Link>
-                <Link href="/glossaire">
-                  <a className="inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold text-white/70 hover:text-white hover:bg-white/10 transition-colors">
+                <Link
+                  href="/glossaire"
+                  className="inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold text-white/70 hover:text-white hover:bg-white/10 transition-colors">
                     Comprendre la planification projet
-                  </a>
                 </Link>
               </div>
             ) : (

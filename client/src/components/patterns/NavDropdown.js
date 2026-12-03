@@ -118,20 +118,19 @@ export default function NavDropdown({ label, sections = [] }) {
               {section.items.map((item) => {
                 const active = router.asPath === item.href;
                 return (
-                  <Link key={item.href} href={item.href}>
-                    <a
-                      role="menuitem"
-                      className={cn(
-                        'flex items-center px-3 py-2 text-sm',
-                        'transition-colors duration-100',
-                        'hover:bg-surface-2',
-                        'focus-visible:outline-none focus-visible:bg-surface-2',
-                        active ? 'text-primary font-medium' : 'text-text'
-                      )}
-                      onClick={() => setOpen(false)}
-                    >
-                      {item.label}
-                    </a>
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    role="menuitem"
+                    className={cn(
+                      'flex items-center px-3 py-2 text-sm',
+                      'transition-colors duration-100',
+                      'hover:bg-surface-2',
+                      'focus-visible:outline-none focus-visible:bg-surface-2',
+                      active ? 'text-primary font-medium' : 'text-text'
+                    )}
+                    onClick={() => setOpen(false)}>
+                    {item.label}
                   </Link>
                 );
               })}

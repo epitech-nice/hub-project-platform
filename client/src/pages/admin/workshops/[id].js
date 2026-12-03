@@ -165,10 +165,10 @@ export default function AdminWorkshopDetail() {
   }));
 
   const backLink = (
-    <Link href="/admin/workshops/dashboard">
-      <a className="text-sm text-text-muted hover:text-primary transition-colors duration-150">
+    <Link
+      href="/admin/workshops/dashboard"
+      className="text-sm text-text-muted hover:text-primary transition-colors duration-150">
         &larr; Administration des workshops
-      </a>
     </Link>
   );
 

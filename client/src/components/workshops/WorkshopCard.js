@@ -53,9 +53,7 @@ export default function WorkshopCard({ workshop, onDelete, isMain = true }) {
       {/* Actions */}
       <div className="flex items-center justify-between gap-2 pt-3 border-t border-border">
         <Link href={`/workshops/${workshop._id}`}>
-          <a>
-            <Button size="sm" variant="outline">Voir les détails</Button>
-          </a>
+          <Button size="sm" variant="outline">Voir les détails</Button>
         </Link>
 
         {isMain && isPendingOrChanges && (

@@ -71,18 +71,17 @@ function NavSection({ label, items, onClose }) {
       {items.map((item) => {
         const active = router.asPath === item.href;
         return (
-          <Link key={item.href} href={item.href}>
-            <a
-              onClick={onClose}
-              className={cn(
-                'flex items-center px-4 py-2.5 text-sm transition-colors duration-100',
-                'hover:bg-surface-2',
-                'focus-visible:outline-none focus-visible:bg-surface-2',
-                active ? 'text-primary font-medium' : 'text-text'
-              )}
-            >
-              {item.label}
-            </a>
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onClose}
+            className={cn(
+              'flex items-center px-4 py-2.5 text-sm transition-colors duration-100',
+              'hover:bg-surface-2',
+              'focus-visible:outline-none focus-visible:bg-surface-2',
+              active ? 'text-primary font-medium' : 'text-text'
+            )}>
+            {item.label}
           </Link>
         );
       })}
