@@ -59,8 +59,8 @@ router.get(
       if (req.query.state) {
         try {
           const decodedState = Buffer.from(req.query.state, 'hex').toString('utf8');
-          // Sécurité additionnelle : on s'assure qu'on redirige bien vers un lien interne au site
-          if (decodedState.startsWith('/')) {
+          // Sécurité additionnelle : uniquement un chemin interne ("//hote" et "/\hote" désignent un autre site)
+          if (decodedState.startsWith('/') && !decodedState.startsWith('//') && !decodedState.startsWith('/\\')) {
             redirectPath = decodedState;
           }
         } catch (e) {
