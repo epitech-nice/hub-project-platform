@@ -203,7 +203,7 @@ exports.completeWorkshop = asyncHandler(async (req, res, next) => {
   await workshop.save();
   
   // Envoi asynchrone pour ne pas pénaliser la requête HTTP
-  backgroundJobs.addJob('sendStatusEmail', { project: workshop, status: WORKSHOP_STATUSES.COMPLETED });
+  backgroundJobs.addJob('sendStatusEmail', { project: workshop, status: WORKSHOP_STATUSES.COMPLETED, isWorkshop: true });
   
   res.status(200).json({ success: true, data: workshop });
 });
@@ -251,7 +251,7 @@ exports.reviewWorkshop = asyncHandler(async (req, res, next) => {
   
   // Envoyer un email en background si le statut a changé
   if (oldStatus !== status) {
-    backgroundJobs.addJob('sendStatusEmail', { project: workshop, status });
+    backgroundJobs.addJob('sendStatusEmail', { project: workshop, status, isWorkshop: true });
   }
   
   res.status(200).json({ success: true, data: workshop });
