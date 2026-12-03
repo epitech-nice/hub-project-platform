@@ -64,9 +64,7 @@ export default function ProjectCard({ project, onDelete, isCreator = true }) {
       {/* Actions */}
       <div className="flex items-center justify-between gap-2 pt-3 border-t border-border">
         <Link href={`/projects/${project._id}`}>
-          <a>
-            <Button size="sm" variant="outline">Voir les détails</Button>
-          </a>
+          <Button size="sm" variant="outline">Voir les détails</Button>
         </Link>
 
         {isCreator && isPendingOrChanges && (

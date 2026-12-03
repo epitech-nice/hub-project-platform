@@ -237,10 +237,10 @@ export default function AdminProjectDetail() {
   }));
 
   const backLink = (
-    <Link href="/admin/dashboard">
-      <a className="text-sm text-text-muted hover:text-primary transition-colors duration-150">
+    <Link
+      href="/admin/dashboard"
+      className="text-sm text-text-muted hover:text-primary transition-colors duration-150">
         &larr; Administration
-      </a>
     </Link>
   );
 

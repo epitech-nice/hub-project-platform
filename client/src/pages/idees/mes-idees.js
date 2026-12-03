@@ -152,10 +152,10 @@ export default function MyIdeas() {
                       className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0">
-                        <Link href={`/idees/${inv.ideaId}`}>
-                          <a className="break-words text-base font-semibold text-text hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded">
-                            {inv.title}
-                          </a>
+                        <Link
+                          href={`/idees/${inv.ideaId}`}
+                          className="break-words text-base font-semibold text-text hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded">
+                          {inv.title}
                         </Link>
                         <p className="text-sm text-text-muted">
                           Invitation de {inv.invitedBy}

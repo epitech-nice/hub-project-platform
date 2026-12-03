@@ -4,7 +4,6 @@ module.exports = {
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx}",
     "./src/components/**/*.{js,ts,jsx,tsx}",
-    './app/**/*.{js,ts,jsx,tsx}',
   ],
   safelist: [
     'bg-primary', 'bg-secondary', 'bg-accent', 'bg-danger',

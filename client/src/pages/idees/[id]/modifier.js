@@ -198,9 +198,7 @@ export default function EditIdea() {
         title={notFound ? 'Idée introuvable' : "L'idée n'a pas pu être chargée"}
         sub={notFound ? "Cette idée n'existe pas ou n'est pas visible." : loadError.message}
         action={
-          <Link href="/idees" passHref>
-            <Button as="a" variant="outline">Retour au catalogue</Button>
-          </Link>
+          <Button as={Link} href="/idees" variant="outline">Retour au catalogue</Button>
         }
       />,
       'Idée introuvable'
@@ -215,9 +213,7 @@ export default function EditIdea() {
         title="Modification réservée au groupe"
         sub="Seuls les membres qui ont accepté l'invitation peuvent modifier cette idée."
         action={
-          <Link href={`/idees/${idea._id}`} passHref>
-            <Button as="a" variant="outline">Voir la fiche</Button>
-          </Link>
+          <Button as={Link} href={`/idees/${idea._id}`} variant="outline">Voir la fiche</Button>
         }
       />,
       'Accès refusé'
@@ -244,9 +240,7 @@ export default function EditIdea() {
         title="Modifier l'idée"
         sub={idea.title}
         actions={
-          <Link href={`/idees/${idea._id}`} passHref>
-            <Button as="a" variant="outline">Voir la fiche</Button>
-          </Link>
+          <Button as={Link} href={`/idees/${idea._id}`} variant="outline">Voir la fiche</Button>
         }
       />
 
