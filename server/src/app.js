@@ -11,7 +11,6 @@ const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const { ipKeyGenerator } = require("express-rate-limit");
 const mongoSanitize = require("express-mongo-sanitize");
-const xss = require("xss-clean");
 const jwt = require("jsonwebtoken");
 
 const app = express();
@@ -27,8 +26,6 @@ app.disable('x-powered-by');
 // sur TOUTE l'API. L'assouplissement nécessaire à l'embedding des PDF est appliqué
 // uniquement sur /uploads ci-dessous, pas globalement.
 app.use(helmet());
-app.use(mongoSanitize()); // Prévient les injections NoSQL
-app.use(xss()); // Prévient les attaques XSS
 
 // Fichiers statiques — PDF des sujets Simulated (Doit être avant le rate limiter pour ne pas bloquer les images)
 const path = require("path");
@@ -142,6 +139,9 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
+// Après les parseurs : il doit voir le corps, la query et les paramètres pour retirer les opérateurs ($ne...)
+// et les clés à point. L'échappement HTML des données est fait à l'affichage (React), pas au stockage.
+app.use(mongoSanitize());
 
 /**
  * Vérifie si un utilisateur est propriétaire de l'application dans Azure AD
