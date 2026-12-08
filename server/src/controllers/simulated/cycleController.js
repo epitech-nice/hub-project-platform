@@ -14,6 +14,26 @@ const endOfDay = (dt) => {
   return d;
 };
 
+// Ordre attendu (celui du calendrier généré) : début, 1er dépôt, 1re soutenance, 2e dépôt, 2e soutenance.
+// Renvoie un message d'erreur, ou null si les dates sont valides et dans l'ordre.
+const DATE_FIELDS = [
+  ['startDate', 'le début'],
+  ['firstSubmissionDeadline', 'la 1re date limite de dépôt'],
+  ['firstDefenseDate', 'la 1re soutenance'],
+  ['secondSubmissionDeadline', 'la 2e date limite de dépôt'],
+  ['secondDefenseDate', 'la 2e soutenance'],
+];
+const cycleDatesError = (dates) => {
+  const times = DATE_FIELDS.map(([key]) => new Date(dates[key]).getTime());
+  if (times.some(Number.isNaN)) return 'Une des dates du cycle est invalide';
+  for (let i = 1; i < times.length; i++) {
+    if (times[i] <= times[i - 1]) {
+      return `Les dates doivent être dans l'ordre chronologique : ${DATE_FIELDS[i][1]} doit suivre ${DATE_FIELDS[i - 1][1]}`;
+    }
+  }
+  return null;
+};
+
 // GET /api/simulated/cycles/upcoming
 // Accessible à tous les étudiants authentifiés — retourne tous les cycles triés par date de début.
 exports.getUpcomingCycles = asyncHandler(async (_req, res, next) => {
@@ -80,6 +100,8 @@ exports.createCycle = asyncHandler(async (req, res, next) => {
     isDoubleCycle: isDoubleCycle === true || isDoubleCycle === "true",
     createdBy: { userId: req.user._id, name: req.user.name },
   });
+  const dateError = cycleDatesError(cycle);
+  if (dateError) return next(new ErrorResponse(dateError, 400));
 
   await cycle.save();
   res.status(201).json({ success: true, data: cycle });
@@ -108,6 +130,10 @@ exports.updateCycle = asyncHandler(async (req, res, next) => {
   if (isDoubleCycle !== undefined) {
     cycle.isDoubleCycle = isDoubleCycle === true || isDoubleCycle === "true";
   }
+
+  // Contrôle sur les valeurs finales (stockées + modifiées), avant toute écriture
+  const dateError = cycleDatesError(cycle);
+  if (dateError) return next(new ErrorResponse(dateError, 400));
 
   await cycle.save();
   res.status(200).json({ success: true, data: cycle });
@@ -144,7 +170,7 @@ exports.importCycles = asyncHandler(async (req, res, next) => {
     if (!name || !startDate || !firstSubmissionDeadline || !firstDefenseDate || !secondSubmissionDeadline || !secondDefenseDate) {
       return next(new ErrorResponse(`Cycle ${i + 1} : tous les champs de dates sont requis`, 400));
     }
-    toInsert.push({
+    const row = {
       name: String(name).trim(),
       startDate: new Date(startDate),
       firstSubmissionDeadline: endOfDay(firstSubmissionDeadline),
@@ -153,7 +179,10 @@ exports.importCycles = asyncHandler(async (req, res, next) => {
       secondDefenseDate: new Date(secondDefenseDate),
       isDoubleCycle: isDoubleCycle === true || isDoubleCycle === "true",
       createdBy: { userId: req.user._id, name: req.user.name },
-    });
+    };
+    const dateError = cycleDatesError(row);
+    if (dateError) return next(new ErrorResponse(`Cycle ${i + 1} : ${dateError}`, 400));
+    toInsert.push(row);
   }
 
   const inserted = await SimulatedCycle.insertMany(toInsert);
