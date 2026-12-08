@@ -77,32 +77,41 @@ exports.validate = (req, res, next) => {
   });
 };
 
-// Validateur pour la création et la mise à jour des Workshops
+// Validateur pour la création et la mise à jour des Workshops (même corps complet dans les deux cas)
 exports.workshopValidationRules = () => {
   return [
     check('title')
-      .optional({ nullable: true, checkFalsy: true }) // optional car réutilisé pour PUT
       .trim()
       .notEmpty().withMessage('Le titre du workshop est requis')
       .isLength({ max: 100 }).withMessage('Le titre ne doit pas dépasser 100 caractères'),
 
-    check('description')
-      .optional({ nullable: true, checkFalsy: true })
+    check('details')
       .trim()
-      .notEmpty().withMessage('La description est requise'),
+      .notEmpty().withMessage('La description du workshop est requise'),
 
-    check('maxParticipants')
-      .optional({ nullable: true, checkFalsy: true })
-      .isInt({ min: 1 }).withMessage('Le nombre maximum de participants doit être un entier positif'),
+    check('instructorCount')
+      .isInt({ min: 1 }).withMessage("Le nombre d'intervenants doit être un entier d'au moins 1"),
 
-    check('date')
-      .optional({ nullable: true, checkFalsy: true })
-      .isISO8601().withMessage('La date doit être au format valide ISO 8601'),
+    // Les intervenants peuvent être extérieurs à l'école : on vérifie le format, pas le domaine
+    check('instructorEmails')
+      .optional()
+      .isArray({ max: 9 }).withMessage("Le workshop ne peut pas avoir plus de 9 intervenants supplémentaires (tableau d'e-mails attendu)")
+      .custom((emails) => {
+        for (const email of emails) {
+          if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            throw new Error(`L'email ${email} est invalide`);
+          }
+        }
+        return true;
+      }),
 
-    check('location')
-      .optional({ nullable: true, checkFalsy: true })
-      .trim()
-      .notEmpty().withMessage('Le lieu (location) est requis')
+    check('links.github')
+      .matches(/^https:\/\/github\.com\/[\w-]+\/[\w-]+\/?$/)
+      .withMessage('Le lien GitHub doit être au format https://github.com/username/repo'),
+
+    check('links.presentation')
+      .isURL({ protocols: ['http', 'https'], require_protocol: true })
+      .withMessage('Le lien de la présentation doit être une URL http ou https valide'),
   ];
 };
 

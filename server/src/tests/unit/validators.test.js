@@ -113,31 +113,71 @@ describe('projectValidationRules', () => {
   });
 });
 
-// Ces règles portent sur title, description, maxParticipants, date et location ; le modèle Workshop
-// n'a ni description, ni maxParticipants, ni location (il a details, instructorCount...). À reprendre
-// avec la liste des corrections : seuls title et le format sont réellement utiles aujourd'hui.
-describe('workshopValidationRules (champs optionnels : la même règle sert au PUT)', () => {
-  it('accepts an empty body', async () => {
-    await accepts(v.workshopValidationRules, {});
+describe('workshopValidationRules', () => {
+  const workshop = (overrides = {}) => ({
+    title: 'Découverte de LaTeX',
+    details: 'Un atelier pour apprendre LaTeX',
+    instructorCount: 1,
+    instructorEmails: [],
+    links: { github: 'https://github.com/alice/repo', presentation: 'https://slides.example.test/deck', other: [] },
+    ...overrides,
   });
 
-  it('refuses a title above 100 characters', async () => {
-    await rejects(v.workshopValidationRules, { title: 'a'.repeat(101) }, '100 caractères');
+  it('accepts a complete workshop', async () => {
+    await accepts(v.workshopValidationRules, workshop());
   });
 
-  it.each([
-    [{ maxParticipants: -3 }, 'participants'],
-    [{ maxParticipants: 'beaucoup' }, 'participants'],
-  ])('refuses %j', async (body, message) => {
-    await rejects(v.workshopValidationRules, body, message);
+  it('requires a title, within 100 characters', async () => {
+    await rejects(v.workshopValidationRules, workshop({ title: '  ' }), 'titre du workshop est requis');
+    await rejects(v.workshopValidationRules, workshop({ title: 'a'.repeat(101) }), '100 caractères');
+    await accepts(v.workshopValidationRules, workshop({ title: 'a'.repeat(100) }));
   });
 
-  it('accepts a positive participant count and an ISO date', async () => {
-    await accepts(v.workshopValidationRules, { maxParticipants: 12, date: '2026-12-25T10:00:00.000Z' });
+  it('requires the details', async () => {
+    await rejects(v.workshopValidationRules, workshop({ details: ' ' }), 'description du workshop est requise');
+    await rejects(v.workshopValidationRules, workshop({ details: undefined }), 'description du workshop est requise');
   });
 
-  it('refuses a date that is not ISO 8601', async () => {
-    await rejects(v.workshopValidationRules, { date: '25/12/2026' }, 'ISO 8601');
+  it.each([[0], [-1], ['beaucoup'], [1.5]])('refuses an instructor count of %j', async (instructorCount) => {
+    await rejects(v.workshopValidationRules, workshop({ instructorCount }), "nombre d'intervenants");
+  });
+
+  it('accepts the instructor count as a number or a numeric string (form input)', async () => {
+    await accepts(v.workshopValidationRules, workshop({ instructorCount: 3 }));
+    await accepts(v.workshopValidationRules, workshop({ instructorCount: '3' }));
+  });
+
+  describe('instructorEmails', () => {
+    it('accepts valid emails of any domain (instructors can be external)', async () => {
+      await accepts(v.workshopValidationRules, workshop({ instructorCount: 2, instructorEmails: ['bob@epitech.eu', 'externe@entreprise.fr'] }));
+    });
+
+    it('refuses an email that is malformed, empty, or not an array', async () => {
+      await rejects(v.workshopValidationRules, workshop({ instructorEmails: ['pas-un-email'] }), 'pas-un-email');
+      await rejects(v.workshopValidationRules, workshop({ instructorEmails: [''] }), 'invalide');
+      await rejects(v.workshopValidationRules, workshop({ instructorEmails: 'bob@epitech.eu' }), 'tableau');
+    });
+
+    it('caps the list at 9 emails', async () => {
+      const emails = Array.from({ length: 10 }, (_, i) => `i${i}@epitech.eu`);
+      await rejects(v.workshopValidationRules, workshop({ instructorEmails: emails }), '9');
+    });
+  });
+
+  describe('links', () => {
+    it('requires a GitHub repository URL over https', async () => {
+      for (const bad of ['', 'http://github.com/a/b', 'https://gitlab.com/a/b', 'https://github.com/seul']) {
+        await rejects(v.workshopValidationRules, workshop({ links: { github: bad, presentation: 'https://slides.example.test/deck' } }), 'GitHub');
+      }
+      await rejects(v.workshopValidationRules, workshop({ links: undefined }), 'GitHub');
+    });
+
+    it('requires a presentation URL over http or https, and nothing else', async () => {
+      for (const bad of ['', 'pas une url', 'javascript:alert(1)', 'ftp://serveur/deck']) {
+        await rejects(v.workshopValidationRules, workshop({ links: { github: 'https://github.com/a/b', presentation: bad } }), 'présentation');
+      }
+      await accepts(v.workshopValidationRules, workshop({ links: { github: 'https://github.com/a/b', presentation: 'http://slides.example.test/deck' } }));
+    });
   });
 });
 
