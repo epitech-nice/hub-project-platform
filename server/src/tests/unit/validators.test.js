@@ -173,7 +173,7 @@ describe('workshopValidationRules', () => {
     });
 
     it('requires a presentation URL over http or https, and nothing else', async () => {
-      for (const bad of ['', 'pas une url', 'javascript:alert(1)', 'ftp://serveur/deck']) {
+      for (const bad of ['', 'pas une url', 'javascript:alert(1)', 'ftp://files.example.test/deck']) {
         await rejects(v.workshopValidationRules, workshop({ links: { github: 'https://github.com/a/b', presentation: bad } }), 'présentation');
       }
       await accepts(v.workshopValidationRules, workshop({ links: { github: 'https://github.com/a/b', presentation: 'http://slides.example.test/deck' } }));
