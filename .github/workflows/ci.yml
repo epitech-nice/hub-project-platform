@@ -49,6 +49,23 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+  client-tests:
+    name: Tests client
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      # Logique pure, hooks, contexte et composants partagés ; les pages ne sont pas testées en unitaire
+      - run: npm test
+
   # Informatif : signale les vulnérabilités critiques de production sans bloquer la PR
   # (une alerte peut apparaître sans qu'aucune ligne de code n'ait changé). Seuil « critical » :
   # l'alerte postcss (haute, épinglée par Next 15) est connue et ne peut pas être corrigée ici.
