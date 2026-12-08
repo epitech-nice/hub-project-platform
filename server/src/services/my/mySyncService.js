@@ -5,6 +5,10 @@
 const Project = require('../../models/Project');
 
 const EVENT_DURATION_MINUTES = 30;
+// my n'accepte la présence qu'à partir du début de la session. La session est donc placée tôt le matin
+// du jour de la soutenance (et non à l'heure de la soutenance) pour pouvoir envoyer dès l'ouverture.
+const EVENT_START_HOUR_PARIS = 8;
+const EVENT_TIME_ZONE = 'Europe/Paris';
 const POINTS_PER_CREDIT = 4;
 const DEFAULT_FRONTEND_URL = 'http://localhost:3000';
 const LOCK_DURATION_MS = 2 * 60 * 1000;
@@ -97,13 +101,34 @@ function memberLogins(project) {
   return [...new Set(logins)];
 }
 
+// Composantes de date (année, mois, jour, heure...) d'un instant, vues depuis le fuseau de Paris.
+function parisParts(instant) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: EVENT_TIME_ZONE,
+    hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(instant);
+  const get = (type) => Number(parts.find((p) => p.type === type).value);
+  return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute'), second: get('second') };
+}
+
+// Instant UTC correspondant à une heure locale de Paris (le décalage hiver/été est lu, pas figé).
+function parisLocalToUtc(year, month, day, hour) {
+  const naive = Date.UTC(year, month - 1, day, hour);
+  const seen = parisParts(new Date(naive));
+  const seenAsUtc = Date.UTC(seen.year, seen.month - 1, seen.day, seen.hour, seen.minute, seen.second);
+  return new Date(naive - (seenAsUtc - naive));
+}
+
+// Session my : 08:00 heure de Paris le jour (de Paris) de la soutenance, pour une durée fixe.
 function eventWindow(project) {
-  const start = new Date(project.defenseDate);
+  const { year, month, day } = parisParts(new Date(project.defenseDate));
+  const start = parisLocalToUtc(year, month, day, EVENT_START_HOUR_PARIS);
   const end = new Date(start.getTime() + EVENT_DURATION_MINUTES * 60 * 1000);
   return { start, end };
 }
 
-// Fenetre de l'activite : la journee (UTC) de la soutenance, etendue si la session deborde minuit.
+// Fenetre de l'activite : la journee (UTC) de la session, etendue si elle deborde minuit.
 function buildActivityPayload(project, frontendUrl) {
   const { start, end } = eventWindow(project);
   const dayStart = new Date(start);
