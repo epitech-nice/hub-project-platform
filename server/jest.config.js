@@ -11,4 +11,11 @@ module.exports = {
     '!src/config/**',
     '!src/tests/**',
   ],
+  // Plancher global, appliqué quand la couverture est collectée (npm run test:coverage, utilisé par la CI).
+  // Mesuré le 2026-12-08 : lignes 98,0 %, instructions 97,0 %, fonctions 98,0 %, branches 90,9 %.
+  // Les seuils restent environ 2 points en dessous : à relever quand la couverture monte, jamais à baisser
+  // pour faire passer une PR.
+  coverageThreshold: {
+    global: { statements: 95, branches: 88, functions: 96, lines: 96 },
+  },
 };
