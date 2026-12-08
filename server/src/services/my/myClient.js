@@ -76,11 +76,16 @@ function getConfig() {
   return config;
 }
 
-function describeError(err, status) {
-  if (status === 401 || status === 403) return 'Clé API my invalide ou expirée';
+// Le message reprend le statut HTTP et l'étape : un 403 (action refusée) ne doit pas passer pour une
+// clé expirée (401). La raison donnée par my est ajoutée telle quelle : elle ne contient pas le jeton.
+function describeError(err, status, step) {
   const body = err.response && err.response.data;
-  const detail = body && typeof body.message === 'string' ? body.message : null;
-  if (status) return `Erreur my (HTTP ${status})${detail ? ` : ${detail}` : ''}`;
+  const reason = body && typeof body.message === 'string' ? ` : ${body.message}` : '';
+  const where = `HTTP ${status}, étape ${step}`;
+  if (status === 401) return `Clé API my invalide ou expirée (${where})${reason}`;
+  if (status === 403) return `Accès refusé par my (${where}) : la clé n'a pas le droit d'effectuer cette action${reason}`;
+  if (status === 404) return `Introuvable sur my (${where})${reason}`;
+  if (status) return `Erreur my (${where})${reason}`;
   return 'my injoignable ou sans réponse';
 }
 
@@ -99,7 +104,7 @@ async function call(step, { method, path, data, params }) {
     return res.data;
   } catch (err) {
     const status = (err && err.response && err.response.status) || 0;
-    throw new MyApiError(describeError(err || {}, status), { status, step });
+    throw new MyApiError(describeError(err || {}, status, step), { status, step });
   }
 }
 

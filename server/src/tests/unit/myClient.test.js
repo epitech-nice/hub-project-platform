@@ -157,21 +157,51 @@ describe('myClient', () => {
     }] });
   });
 
-  test('a 401 response becomes MyApiError with status 401 and the expired-key message', async () => {
+  const failWith = async (status, data = {}) => {
     axios.request.mockRejectedValue({
       isAxiosError: true,
       message: `failed with ${FAKE_TOKEN}`,
       config: { headers: { Authorization: `Bearer ${FAKE_TOKEN}` } },
-      response: { status: 401, data: {} },
+      response: { status, data },
     });
-    let err;
-    try { await my.createEvent({ activityInstanceId: 1, startDate: 's', endDate: 'e' }); } catch (e) { err = e; }
+    try { await my.setPresent(1, 'l'); } catch (e) { return e; }
+    return null;
+  };
+
+  test('a 401 response means the key: MyApiError with the status, the step and the expired-key message', async () => {
+    const err = await failWith(401);
     expect(err).toBeInstanceOf(my.MyApiError);
     expect(err.status).toBe(401);
-    expect(err.step).toBe('createEvent');
+    expect(err.step).toBe('setPresent');
     expect(err.message).toContain('Clé API my invalide ou expirée');
+    expect(err.message).toContain('HTTP 401');
+    expect(err.message).toContain('setPresent');
     expect(err.message).not.toContain(FAKE_TOKEN);
     expect(err.message).not.toContain('Bearer');
+  });
+
+  test('a 403 response is a refused action, not an expired key, and says which step', async () => {
+    const err = await failWith(403, { message: 'Forbidden resource' });
+    expect(err.status).toBe(403);
+    expect(err.message).not.toContain('expirée');
+    expect(err.message).toContain('Accès refusé par my');
+    expect(err.message).toContain('HTTP 403');
+    expect(err.message).toContain('setPresent');
+    expect(err.message).toContain('Forbidden resource');
+    expect(err.message).not.toContain(FAKE_TOKEN);
+  });
+
+  test('a 404 response says my could not find the object, with the step', async () => {
+    const err = await failWith(404);
+    expect(err.status).toBe(404);
+    expect(err.message).toContain('Introuvable sur my');
+    expect(err.message).toContain('HTTP 404');
+    expect(err.message).toContain('setPresent');
+  });
+
+  test('other statuses keep the status, the step and my own reason', async () => {
+    const err = await failWith(422, { message: 'Mark not allowed' });
+    expect(err.message).toBe('Erreur my (HTTP 422, étape setPresent) : Mark not allowed');
   });
 
   test('a network error without response becomes MyApiError without leaking the token', async () => {

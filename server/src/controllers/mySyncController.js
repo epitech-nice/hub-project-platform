@@ -2,7 +2,7 @@ const Project = require('../models/Project');
 const asyncHandler = require('../middleware/asyncHandler');
 const ErrorResponse = require('../utils/errorResponse');
 const myClient = require('../services/my/myClient');
-// myClient traduit deja les 401/403 de my en "Clé API my invalide ou expirée".
+// myClient traduit les erreurs de my en messages distincts (401 clé, 403 accès refusé, 404 introuvable).
 const { runSync, LOCK_DURATION_MS } = require('../services/my/mySyncService');
 
 function validationError(project) {
