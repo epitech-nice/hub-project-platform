@@ -16,6 +16,7 @@ import FilterChips from '../../components/ui/FilterChips';
 import TableToolbar from '../../components/ui/TableToolbar';
 import DataTable from '../../components/ui/DataTable';
 import Badge from '../../components/ui/Badge';
+import PaginationBar from '../../components/ui/PaginationBar';
 import Modal from '../../components/ui/Modal';
 
 // ── Constantes ───────────────────────────────────────────────────────────────
@@ -55,6 +56,8 @@ const parseRfidText = (text) =>
   ];
 
 // ── Composant principal ───────────────────────────────────────────────────────
+const PAGE_SIZE = 50;
+
 export default function AdminInventoryPage() {
   const { isAuthenticated, isAdmin, loading: authLoading, token } = useAuth();
   const router = useRouter();
@@ -63,6 +66,8 @@ export default function AdminInventoryPage() {
 
   // ── State données ─────────────────────────────────────────────────────────
   const [tools, setTools]         = useState([]);
+  const [page, setPage]           = useState(1);
+  const [pageInfo, setPageInfo]   = useState({ total: 0, totalPages: 1 });
   const [allTags, setAllTags]     = useState([]);
   const [pageLoading, setPageLoading] = useState(true);
 
@@ -121,17 +126,29 @@ export default function AdminInventoryPage() {
     if (!authLoading && (!isAuthenticated || !isAdmin)) router.push('/');
   }, [isAuthenticated, isAdmin, authLoading, router]);
 
+  // Un changement de filtre ramène à la première page
+  const withFirstPage = (setter) => (value) => {
+    setter(value);
+    setPage(1);
+  };
+
   const fetchTools = useCallback(async () => {
     try {
-      const params = {};
+      const params = { page, limit: PAGE_SIZE };
       if (search) params.search = search;
       if (statusFilter !== 'all') params.status = statusFilter;
       const res = await get('/api/tools', params);
+      // Page devenue vide (dernier outil de la page supprimé) : retour à la dernière page existante
+      if (res.data.length === 0 && page > 1 && res.totalPages > 0) {
+        setPage(res.totalPages);
+        return;
+      }
       setTools(res.data);
+      setPageInfo({ total: res.total, totalPages: res.totalPages });
     } catch (err) {
       console.error('Erreur chargement outils:', err);
     }
-  }, [get, search, statusFilter]);
+  }, [get, search, statusFilter, page]);
 
   const fetchTags = useCallback(async () => {
     try {
@@ -566,11 +583,11 @@ export default function AdminInventoryPage() {
               { value: 'maintenance', label: 'Maintenance' },
             ]}
             value={statusFilter}
-            onChange={setStatusFilter}
+            onChange={withFirstPage(setStatusFilter)}
           />
           <TableToolbar
             search={search}
-            onSearch={setSearch}
+            onSearch={withFirstPage(setSearch)}
             searchPlaceholder="Rechercher..."
             className="flex-1 md:max-w-xs"
           />
@@ -586,6 +603,14 @@ export default function AdminInventoryPage() {
               ? 'Aucun outil ne correspond à votre recherche.'
               : 'Commencez par ajouter un outil avec le bouton ci-dessus.'
           }
+        />
+        <PaginationBar
+          page={page}
+          totalPages={pageInfo.totalPages}
+          total={pageInfo.total}
+          pageSize={PAGE_SIZE}
+          noun="outil"
+          onChange={setPage}
         />
 
       </main>
