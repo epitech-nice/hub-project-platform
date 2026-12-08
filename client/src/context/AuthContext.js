@@ -6,6 +6,12 @@ import { jwtDecode } from 'jwt-decode';
 
 const AuthContext = createContext();
 
+// Chemin interne au Hub, ou null : "//hote" et "/\\hote" sont lus par les navigateurs comme un autre site
+const internalPath = (path) =>
+  typeof path === 'string' && path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/\\')
+    ? path
+    : null;
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
@@ -127,18 +133,10 @@ export const AuthProvider = ({ children }) => {
         const storedRedirect = localStorage.getItem('postLoginRedirect');
         if (storedRedirect) localStorage.removeItem('postLoginRedirect');
 
-        const safeLocal =
-          storedRedirect &&
-          storedRedirect.startsWith('/') &&
-          !storedRedirect.startsWith('//')
-            ? storedRedirect
-            : null;
-        const safeHash =
-          redirectTo &&
-          redirectTo.startsWith('/') &&
-          !redirectTo.startsWith('//')
-            ? decodeURIComponent(redirectTo)
-            : null;
+        // URLSearchParams a déjà décodé le fragment : surtout ne pas décoder une seconde fois
+        // ("/%2Fhote" deviendrait "//hote", soit un autre site). Le contrôle porte sur la valeur finale.
+        const safeLocal = internalPath(storedRedirect);
+        const safeHash = internalPath(redirectTo);
         const safePath = safeLocal || safeHash || (decoded.role === 'admin' ? '/admin/dashboard' : '/dashboard');
         router.push(safePath);
       } catch (decodeError) {

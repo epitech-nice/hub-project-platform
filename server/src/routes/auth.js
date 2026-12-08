@@ -5,6 +5,24 @@ const jwt = require("jsonwebtoken");
 const router = express.Router();
 const config = require("../config/auth");
 
+// Chemin interne au Hub. On contrôle aussi les formes encodées ("/%2Fhote", "/%252Fhote") : un client qui
+// décoderait de nouveau le chemin obtiendrait "//hote", c'est-à-dire un autre site.
+const isInternalPath = (path) => {
+  let current = path;
+  for (let i = 0; i < 4; i++) {
+    if (!current.startsWith('/') || current.startsWith('//') || current.startsWith('/\\')) return false;
+    let decoded;
+    try {
+      decoded = decodeURIComponent(current);
+    } catch (e) {
+      return false; // séquence % invalide : on ne devine pas
+    }
+    if (decoded === current) return true;
+    current = decoded;
+  }
+  return false; // encore encodé après 4 passes : refusé
+};
+
 // Route pour initier l'authentification Microsoft
 router.get(
   "/microsoft",
@@ -60,7 +78,7 @@ router.get(
         try {
           const decodedState = Buffer.from(req.query.state, 'hex').toString('utf8');
           // Sécurité additionnelle : uniquement un chemin interne ("//hote" et "/\hote" désignent un autre site)
-          if (decodedState.startsWith('/') && !decodedState.startsWith('//') && !decodedState.startsWith('/\\')) {
+          if (isInternalPath(decodedState)) {
             redirectPath = decodedState;
           }
         } catch (e) {
