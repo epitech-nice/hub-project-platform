@@ -6,6 +6,7 @@ const { WORKSHOP_STATUSES } = require('../utils/constants');
 const asyncHandler = require('../middleware/asyncHandler');
 const ErrorResponse = require('../utils/errorResponse');
 const backgroundJobs = require('../utils/backgroundJobs');
+const { appendChangesDoneNote } = require('../utils/reviewNote');
 
 // Créer un nouveau workshop
 exports.createWorkshop = asyncHandler(async (req, res, next) => {
@@ -322,10 +323,7 @@ exports.updateWorkshop = asyncHandler(async (req, res, next) => {
   if (workshop.status === WORKSHOP_STATUSES.PENDING_CHANGES) {
     workshop.status = WORKSHOP_STATUSES.PENDING;
     // Ajouter une note indiquant que l'intervenant a effectué les modifications demandées
-    workshop.reviewedBy = {
-      ...workshop.reviewedBy,
-      comments: workshop.reviewedBy.comments + "\n\n[Modifications effectuées par l'intervenant le " + new Date().toLocaleDateString() + "]"
-    };
+    workshop.reviewedBy = appendChangesDoneNote(workshop.reviewedBy, "l'intervenant");
     
     // Ajouter à l'historique que l'intervenant a effectué les modifications
     if (workshop.changeHistory) {

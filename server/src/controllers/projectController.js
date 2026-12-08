@@ -9,6 +9,7 @@ const ErrorResponse = require('../utils/errorResponse');
 const { PROJECT_STATUSES } = require('../utils/constants');
 const backgroundJobs = require('../utils/backgroundJobs');
 const asyncHandler = require('../middleware/asyncHandler');
+const { appendChangesDoneNote } = require('../utils/reviewNote');
 
 const githubCache = new NodeCache({ stdTTL: 3600 }); // Cache d'une heure
 
@@ -463,10 +464,7 @@ exports.updateProject = asyncHandler(async (req, res, next) => {
   if (project.status === PROJECT_STATUSES.PENDING_CHANGES) {
     project.status = PROJECT_STATUSES.PENDING;
     // Ajouter une note indiquant que l'étudiant a effectué les modifications demandées
-    project.reviewedBy = {
-      ...project.reviewedBy,
-      comments: project.reviewedBy.comments + "\n\n[Modifications effectuées par l'étudiant le " + new Date().toLocaleDateString() + "]"
-    };
+    project.reviewedBy = appendChangesDoneNote(project.reviewedBy, "l'étudiant");
     
     // Ajouter à l'historique que l'étudiant a effectué les modifications
     if (project.changeHistory) {
