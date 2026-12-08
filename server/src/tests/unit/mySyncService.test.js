@@ -177,11 +177,42 @@ describe('mySyncService helpers', () => {
       `${ALICE}, ${BOB} : https://hub.example/admin/projects/${project._id}`
     );
     expect(payload.duration).toBe(30);
+    // L'activité couvre la session (08:00 heure de Paris, soit 07:00Z en novembre), même sur un autre jour UTC
     const start = new Date(payload.startDate).getTime();
     const end = new Date(payload.endDate).getTime();
-    const defense = project.defenseDate.getTime();
-    expect(start).toBeLessThanOrEqual(defense);
-    expect(end).toBeGreaterThanOrEqual(defense + 30 * 60 * 1000);
+    expect(start).toBeLessThanOrEqual(Date.parse('2026-11-20T07:00:00.000Z'));
+    expect(end).toBeGreaterThanOrEqual(Date.parse('2026-11-20T07:30:00.000Z'));
+  });
+});
+
+describe('session time on my: early morning of the defense day, so attendance is open all day', () => {
+  const sessionFor = async (defenseDate) => {
+    const project = await makeProject();
+    project.defenseDate = new Date(defenseDate);
+    const { client } = makeClient();
+    await runSync(project, client);
+    return client.createEvent.mock.calls[0][0];
+  };
+
+  test('winter: a 13:00 Paris defense gives a 08:00 Paris session (07:00Z), 30 minutes', async () => {
+    const call = await sessionFor('2026-11-20T12:00:00.000Z');
+    expect(call.startDate).toBe('2026-11-20T07:00:00.000Z');
+    expect(call.endDate).toBe('2026-11-20T07:30:00.000Z');
+  });
+
+  test('summer time: 08:00 Paris is 06:00Z', async () => {
+    const call = await sessionFor('2026-06-10T12:00:00.000Z');
+    expect(call.startDate).toBe('2026-06-10T06:00:00.000Z');
+  });
+
+  test('the Paris day decides: a defense at 00:30 Paris belongs to that Paris day, not the previous UTC day', async () => {
+    const call = await sessionFor('2026-11-20T23:30:00.000Z'); // 00:30 le 21 à Paris
+    expect(call.startDate).toBe('2026-11-21T07:00:00.000Z');
+  });
+
+  test('a defense already early in the morning keeps the same session start', async () => {
+    const call = await sessionFor('2026-11-20T06:15:00.000Z'); // 07:15 Paris
+    expect(call.startDate).toBe('2026-11-20T07:00:00.000Z');
   });
 });
 
@@ -199,8 +230,8 @@ describe('runSync', () => {
     expect(client.createEvent).toHaveBeenCalledTimes(1);
     expect(client.createEvent).toHaveBeenCalledWith(expect.objectContaining({
       activityInstanceId: 4242,
-      startDate: '2026-11-20T12:00:00.000Z',
-      endDate: '2026-11-20T12:30:00.000Z',
+      startDate: '2026-11-20T07:00:00.000Z',
+      endDate: '2026-11-20T07:30:00.000Z',
     }));
     expect(client.registerStudent).toHaveBeenCalledWith(5353, ALICE);
     expect(client.registerStudent).toHaveBeenCalledWith(5353, BOB);
