@@ -28,7 +28,11 @@ describe('page de retour après connexion', () => {
     expect(await redirectFor('/projects/edit/42?tab=1')).toBe('/projects/edit/42?tab=1');
   });
 
-  it.each([['//evil.example.test'], ['/\\evil.example.test'], ['https://evil.example.test'], ['dashboard']])('falls back to the default page for %s', async (target) => {
+  it('keeps an internal path that holds harmless encoded characters', async () => {
+    expect(await redirectFor('/inventory?q=a%20b&tag=%C3%A9')).toBe('/inventory?q=a%20b&tag=%C3%A9');
+  });
+
+  it.each([['//evil.example.test'], ['/\\evil.example.test'], ['/%2Fevil.example.test'], ['/%2fevil.example.test'], ['/%5Cevil.example.test'], ['/%252Fevil.example.test'], ['https://evil.example.test'], ['dashboard']])('falls back to the default page for %s', async (target) => {
     expect(await redirectFor(target)).toBe('/dashboard');
   });
 });

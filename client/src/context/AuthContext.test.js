@@ -200,6 +200,17 @@ describe('AuthProvider : retour de connexion Microsoft (/auth/callback)', () => 
     expect(mockPush).toHaveBeenCalledWith('/dashboard');
   });
 
+  it.each([
+    ['an encoded double slash', '/%2Fevil.example.test'],
+    ['an encoded backslash', '/%5Cevil.example.test'],
+  ])('never turns %s into a protocol-relative URL', async (_label, redirectTo) => {
+    await arrive({ token: makeToken(STUDENT), redirectTo });
+
+    const target = mockPush.mock.calls[0][0];
+    expect(target.startsWith('//')).toBe(false);
+    expect(target.startsWith('/\\')).toBe(false);
+  });
+
   it('gives priority to the page stored before the login (QR scan), then forgets it', async () => {
     localStorage.setItem('postLoginRedirect', '/inventory/scan/abc');
 
