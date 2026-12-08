@@ -445,3 +445,26 @@ describe('emailService.sendToolReportEmail', () => {
     await expect(sendToolReportEmail(tool, { category: 'broken' }, student, ['a@epitech.eu'])).rejects.toThrow('réseau coupé');
   });
 });
+
+describe('emailService : lien « Voir les détails »', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    process.env.FRONTEND_URL = 'https://hub.example.test';
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    delete process.env.FRONTEND_URL;
+  });
+
+  it.each([
+    ['project', () => sendStatusChangeEmail(makeProject(), 'approved'), 'https://hub.example.test/dashboard'],
+    ['workshop', () => sendStatusChangeEmail(makeWorkshop(), 'approved', true), 'https://hub.example.test/workshops/dashboard'],
+    ['simulated cycle', () => sendStatusChangeEmail(makeEnrollment(), 'approved', false, true), 'https://hub.example.test/simulated'],
+  ])('sends the %s html and text versions to the same page', async (_label, send, url) => {
+    await send();
+
+    const call = mockSend.mock.calls[0][0];
+    expect(call.html).toContain(`href="${url}"`);
+    expect(call.text).toContain(url);
+  });
+});
