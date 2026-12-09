@@ -13,6 +13,7 @@ import DataTable from '../components/ui/DataTable';
 import Badge from '../components/ui/Badge';
 import EmptyState from '../components/ui/EmptyState';
 import Skeleton from '../components/ui/Skeleton';
+import PaginationBar from '../components/ui/PaginationBar';
 import Modal from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
 import { useApi } from '../hooks/useApi';
@@ -30,6 +31,9 @@ const getAvailability = (tool) => {
   }
   return { label: `Disponible (${tool.quantity})`, variant: 'approved' };
 };
+
+// 24 : divisible par 2, 3 et 4, les nombres de colonnes de la grille
+const PAGE_SIZE = 24;
 
 const LOAN_COLUMNS = [
   {
@@ -75,6 +79,8 @@ export default function InventoryPage() {
   const { get, loading: apiLoading } = useApi();
 
   const [tools, setTools]           = useState([]);
+  const [page, setPage]             = useState(1);
+  const [pageInfo, setPageInfo]     = useState({ total: 0, totalPages: 1 });
   const [allTags, setAllTags]       = useState([]);
   const [search, setSearch]         = useState('');
   const [activeTag, setActiveTag]   = useState(null);
@@ -96,20 +102,34 @@ export default function InventoryPage() {
     }
   }, [get, isAuthenticated]);
 
-  // Refetch outils sur changement de filtre (debounce sur la recherche texte)
+  // Un changement de filtre ramène à la première page
+  const withFirstPage = (setter) => (value) => {
+    setter(value);
+    setPage(1);
+  };
+
+  // Refetch outils sur changement de filtre ou de page (debounce sur la recherche texte)
   useEffect(() => {
     if (!isAuthenticated) return;
     const timer = setTimeout(() => {
-      const params = {};
+      const params = { page, limit: PAGE_SIZE };
       if (search) params.search = search;
       if (activeTag) params.tags = activeTag;
       if (statusFilter !== 'all') params.status = statusFilter;
       get('/api/tools', params)
-        .then((r) => setTools(r.data))
+        .then((r) => {
+          // Page devenue vide (outil supprimé entre-temps) : retour à la dernière page existante
+          if (r.data.length === 0 && page > 1 && r.totalPages > 0) {
+            setPage(r.totalPages);
+            return;
+          }
+          setTools(r.data);
+          setPageInfo({ total: r.total, totalPages: r.totalPages });
+        })
         .catch(console.error);
     }, 300);
     return () => clearTimeout(timer);
-  }, [get, isAuthenticated, search, activeTag, statusFilter, activeTab]);
+  }, [get, isAuthenticated, search, activeTag, statusFilter, activeTab, page]);
 
   useEffect(() => {
     if (isAuthenticated && activeTab === 'history') {
@@ -173,7 +193,7 @@ export default function InventoryPage() {
             <Input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => withFirstPage(setSearch)(e.target.value)}
               placeholder="Rechercher un outil..."
               className="w-full md:w-96 mb-4"
             />
@@ -188,7 +208,7 @@ export default function InventoryPage() {
                 { value: 'maintenance', label: 'Maintenance' },
               ]}
               value={statusFilter}
-              onChange={setStatusFilter}
+              onChange={withFirstPage(setStatusFilter)}
             />
 
             {/* Filtres tags */}
@@ -197,7 +217,7 @@ export default function InventoryPage() {
                 {allTags.map((tag) => (
                   <button
                     key={tag}
-                    onClick={() => setActiveTag(activeTag === tag ? null : tag)}
+                    onClick={() => withFirstPage(setActiveTag)(activeTag === tag ? null : tag)}
                     className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
                       activeTag === tag
                         ? 'bg-primary text-white border-primary'
@@ -225,7 +245,7 @@ export default function InventoryPage() {
             ) : (
               <>
                 <p className="text-sm text-text-muted mb-4">
-                  {tools.length} outil{tools.length > 1 ? 's' : ''} trouvé{tools.length > 1 ? 's' : ''}
+                  {pageInfo.total} outil{pageInfo.total > 1 ? 's' : ''} trouvé{pageInfo.total > 1 ? 's' : ''}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {tools.map((tool) => {
@@ -266,6 +286,14 @@ export default function InventoryPage() {
                     );
                   })}
                 </div>
+                <PaginationBar
+                  page={page}
+                  totalPages={pageInfo.totalPages}
+                  total={pageInfo.total}
+                  pageSize={PAGE_SIZE}
+                  noun="outil"
+                  onChange={setPage}
+                />
               </>
             )}
           </>
