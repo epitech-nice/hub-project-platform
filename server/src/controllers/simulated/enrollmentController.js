@@ -234,32 +234,57 @@ exports.forceEnroll = asyncHandler(async (req, res, next) => {
   res.status(201).json({ success: true, data: enrollment });
 });
 
-// GET /api/simulated/enrollments
-// Ajout de pagination pour cet appel admin lourd
-exports.getAllEnrollments = asyncHandler(async (req, res, next) => {
-  const { status, page = 1, limit = 20 } = req.query;
-  const query = status ? { status } : {};
+// GET /api/simulated/enrollments  (admin)
+// Query : status, search (nom, email ou titre du projet), page, limit (20 par défaut, 200 au plus).
+// La recherche et le filtre se font ici : filtrés côté client, ils ne porteraient que sur la page chargée.
+const MAX_PAGE_SIZE = 200;
+const DEFAULT_PAGE_SIZE = 20;
 
-  const pageNum = parseInt(page, 10);
-  const limitNum = parseInt(limit, 10);
+const positiveInt = (value, fallback) => {
+  const n = parseInt(value, 10);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+};
+
+exports.getAllEnrollments = asyncHandler(async (req, res, next) => {
+  const { status, search } = req.query;
+  if ((status !== undefined && typeof status !== "string") || (search !== undefined && typeof search !== "string")) {
+    return next(new ErrorResponse("Paramètres de recherche invalides", 400));
+  }
+
+  const query = {};
+  if (status) query.status = status;
+  const term = search ? search.trim() : "";
+  if (term) {
+    const pattern = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    query.$or = [
+      { "student.name": pattern },
+      { "student.email": pattern },
+      { "simulatedProject.title": pattern },
+    ];
+  }
+
+  const pageNum = positiveInt(req.query.page, 1);
+  const limitNum = Math.min(positiveInt(req.query.limit, DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE);
   const skip = (pageNum - 1) * limitNum;
 
-  const [enrollments, total] = await Promise.all([
+  const [enrollments, total, pendingCount] = await Promise.all([
     SimulatedEnrollment.find(query)
-      .sort({ submittedAt: -1 })
+      .sort({ submittedAt: -1, _id: -1 })
       .skip(skip)
       .limit(limitNum)
       .lean(),
-    SimulatedEnrollment.countDocuments(query)
+    SimulatedEnrollment.countDocuments(query),
+    SimulatedEnrollment.countDocuments({ status: SIMULATED_STATUSES.PENDING }),
   ]);
 
-  res.status(200).json({ 
-    success: true, 
-    count: enrollments.length, 
+  res.status(200).json({
+    success: true,
+    count: enrollments.length,
     total,
+    pendingCount,
     page: pageNum,
     totalPages: Math.ceil(total / limitNum),
-    data: enrollments 
+    data: enrollments,
   });
 });
 

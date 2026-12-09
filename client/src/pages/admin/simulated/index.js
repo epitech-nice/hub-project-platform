@@ -1,6 +1,6 @@
 // pages/admin/simulated/index.js
 import Head from "next/head";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import AppHeader from "../../../components/layout/AppHeader";
 import Footer from "../../../components/layout/Footer";
@@ -20,11 +20,14 @@ import FileInput from "../../../components/ui/FileInput";
 import FilterChips from "../../../components/ui/FilterChips";
 import TableToolbar from "../../../components/ui/TableToolbar";
 import DataTable from "../../../components/ui/DataTable";
+import Pagination from "../../../components/ui/Pagination";
 import StatusBadge from "../../../components/domain/StatusBadge";
 import Badge from "../../../components/ui/Badge";
 import EmptyState from "../../../components/ui/EmptyState";
 import Skeleton from "../../../components/ui/Skeleton";
 import Modal from "../../../components/ui/Modal";
+
+const ENROLLMENTS_PAGE_SIZE = 50;
 
 export default function AdminSimulated() {
   const { isAuthenticated, isAdmin, loading: authLoading } = useAuth();
@@ -47,6 +50,10 @@ export default function AdminSimulated() {
   const [enrollments, setEnrollments] = useState([]);
   const [enrollmentFilter, setEnrollmentFilter] = useState("all");
   const [enrollmentSearch, setEnrollmentSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [enrollmentPage, setEnrollmentPage] = useState(1);
+  const [enrollmentInfo, setEnrollmentInfo] = useState({ total: 0, totalPages: 1, pendingCount: 0 });
+  const enrollmentRequestRef = useRef(0);
 
   // ── Force inscription ──
   const [forceForm, setForceForm] = useState({ projectId: "", studentEmail: "" });
@@ -101,14 +108,31 @@ export default function AdminSimulated() {
     }
   }, [get]);
 
+  // Filtre, recherche et pagination sont faits par le serveur : sur la seule page chargée,
+  // un étudiant plus ancien serait introuvable.
   const fetchEnrollments = useCallback(async () => {
+    const requestId = ++enrollmentRequestRef.current;
     try {
-      const res = await get("/api/simulated/enrollments");
+      const params = new URLSearchParams({ page: String(enrollmentPage), limit: String(ENROLLMENTS_PAGE_SIZE) });
+      if (enrollmentFilter !== "all") params.set("status", enrollmentFilter);
+      if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+      const res = await get(`/api/simulated/enrollments?${params}`);
+      if (requestId !== enrollmentRequestRef.current) return; // réponse périmée
+      if (res.totalPages > 0 && enrollmentPage > res.totalPages) {
+        setEnrollmentPage(res.totalPages);
+        return;
+      }
       setEnrollments(res.data);
+      setEnrollmentInfo({ total: res.total, totalPages: Math.max(1, res.totalPages), pendingCount: res.pendingCount ?? 0 });
     } catch (e) {
       console.error(e);
     }
-  }, [get]);
+  }, [get, enrollmentPage, enrollmentFilter, debouncedSearch]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(enrollmentSearch), 300);
+    return () => clearTimeout(t);
+  }, [enrollmentSearch]);
 
   const handleForceEnroll = async (e) => {
     e.preventDefault();
@@ -177,10 +201,13 @@ export default function AdminSimulated() {
   useEffect(() => {
     if (isAuthenticated && isAdmin) {
       fetchCatalog();
-      fetchEnrollments();
       fetchCycles();
     }
-  }, [isAuthenticated, isAdmin, fetchCatalog, fetchEnrollments, fetchCycles]);
+  }, [isAuthenticated, isAdmin, fetchCatalog, fetchCycles]);
+
+  useEffect(() => {
+    if (isAuthenticated && isAdmin) fetchEnrollments();
+  }, [isAuthenticated, isAdmin, fetchEnrollments]);
 
   const handleCreateCycle = async (e) => {
     e.preventDefault();
@@ -443,24 +470,13 @@ export default function AdminSimulated() {
     }
   };
 
-  // ── Enrollments : filtre ──
-  const filteredEnrollments = enrollments.filter((e) => {
-    const matchStatus = enrollmentFilter === "all" || e.status === enrollmentFilter;
-    const matchSearch =
-      !enrollmentSearch ||
-      e.student.name.toLowerCase().includes(enrollmentSearch.toLowerCase()) ||
-      e.student.email.toLowerCase().includes(enrollmentSearch.toLowerCase()) ||
-      e.simulatedProject.title.toLowerCase().includes(enrollmentSearch.toLowerCase());
-    return matchStatus && matchSearch;
-  });
-
   if (authLoading) {
     return <div className="text-center py-10 text-text-muted">Chargement...</div>;
   }
 
   if (!isAuthenticated || !isAdmin) return null;
 
-  const pendingCount = enrollments.filter((e) => e.status === "pending").length;
+  const pendingCount = enrollmentInfo.pendingCount;
 
   // ── DataTable columns ──
   const enrollmentColumns = [
@@ -711,12 +727,12 @@ export default function AdminSimulated() {
             { value: "rejected", label: "Refusés" },
           ]}
           value={enrollmentFilter}
-          onChange={setEnrollmentFilter}
+          onChange={(v) => { setEnrollmentFilter(v); setEnrollmentPage(1); }}
         />
       </div>
       <TableToolbar
         search={enrollmentSearch}
-        onSearch={setEnrollmentSearch}
+        onSearch={(v) => { setEnrollmentSearch(v); setEnrollmentPage(1); }}
         searchPlaceholder="Rechercher étudiant ou projet..."
         className="mb-6"
       />
@@ -823,11 +839,19 @@ export default function AdminSimulated() {
       {/* Enrollments table */}
       <DataTable
         columns={enrollmentColumns}
-        rows={filteredEnrollments}
+        rows={enrollments}
         rowKey="_id"
         loading={apiLoading}
         emptyLabel="Aucun suivi à afficher."
       />
+      <div className="mt-4 flex flex-col items-center justify-between gap-2 sm:flex-row">
+        <p className="text-sm text-text-muted">
+          {enrollmentInfo.total} suivi{enrollmentInfo.total > 1 ? "s" : ""}
+        </p>
+        {enrollmentInfo.totalPages > 1 && (
+          <Pagination page={enrollmentPage} totalPages={enrollmentInfo.totalPages} onChange={setEnrollmentPage} />
+        )}
+      </div>
     </div>
   );
 
