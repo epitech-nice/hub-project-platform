@@ -4,6 +4,11 @@ const ToolReport = require('../models/ToolReport');
 const ErrorResponse = require('../utils/errorResponse');
 const asyncHandler = require('../middleware/asyncHandler');
 const { TOOL_STATUS, LOAN_STATUS } = require('../utils/constants');
+const { queryString, parsePagination } = require('../utils/ideationInput');
+
+const MAX_PAGE_SIZE = 200;
+const DEFAULT_PAGE_SIZE = 50;
+const DEFAULT_LOAN_HISTORY_SIZE = 100;
 
 // --- HELPERS INTERNES ---
 
@@ -11,23 +16,28 @@ const { TOOL_STATUS, LOAN_STATUS } = require('../utils/constants');
  * Construit l'objet de requête Mongoose pour les outils
  */
 const buildToolQuery = (params) => {
-  const { search, tags, status } = params;
+  // Les paramètres de query peuvent arriver sous forme d'objet ou de tableau (?tags[a]=x) : 400, jamais 500
+  const search = queryString(params.search, 'search');
+  const status = queryString(params.status, 'status');
   const query = {};
 
   if (search) {
     // Échapper les métacaractères regex pour éviter une injection de motif / ReDoS
-    const safe = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const safe = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     query.$or = [
       { name: { $regex: safe, $options: 'i' } },
       { description: { $regex: safe, $options: 'i' } },
     ];
   }
 
-  if (tags) {
-    const tagsArray = Array.isArray(tags)
-      ? tags
-      : tags.split(',').map((t) => t.trim()).filter(Boolean);
-    query.tags = { $in: tagsArray };
+  if (params.tags) {
+    // ?tags=a,b  ou  ?tags=a&tags=b
+    const raw = Array.isArray(params.tags) ? params.tags : [params.tags];
+    const tagsArray = raw
+      .flatMap((t) => queryString(t, 'tags').split(','))
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (tagsArray.length > 0) query.tags = { $in: tagsArray };
   }
 
   if (status) query.status = status;
@@ -38,12 +48,11 @@ const buildToolQuery = (params) => {
  * Assainit une valeur pour l'export CSV (prévient l'injection de formules Excel)
  */
 const sanitizeCSVField = (val) => {
-  if (typeof val !== 'string') return val;
-  // Si commence par un caractère de contrôle Excel, on ajoute un apostrophe
-  if (['=', '+', '-', '@'].includes(val.charAt(0))) {
-    return `'${val}`;
-  }
-  return val.replace(/;/g, ','); // On remplace le séparateur point-virgule
+  const text = String(val ?? '')
+    .replace(/[\r\n]+/g, ' ') // une ligne par outil
+    .replace(/;/g, ','); // ';' est le séparateur de colonnes
+  // Excel interprète un texte commençant par = + - @ (ou caché derrière une tabulation) comme une formule
+  return /^[\t ]*[=+\-@]/.test(text) ? `'${text}` : text;
 };
 
 /**
@@ -78,11 +87,11 @@ const enrichWithUserLoans = async (tools, userId) => {
 
 // GET /api/tools — utilisateurs authentifiés (student + admin)
 exports.getAllTools = asyncHandler(async (req, res, next) => {
-  const { page = 1, limit = 50 } = req.query;
   const query = buildToolQuery(req.query);
-
-  const pageNum = parseInt(page, 10);
-  const limitNum = parseInt(limit, 10);
+  const { page: pageNum, limit: limitNum } = parsePagination(req.query, {
+    defaultLimit: DEFAULT_PAGE_SIZE,
+    maxLimit: MAX_PAGE_SIZE,
+  });
   const skip = (pageNum - 1) * limitNum;
 
   const [tools, total] = await Promise.all([
@@ -192,7 +201,15 @@ exports.deleteTool = asyncHandler(async (req, res, next) => {
   const tool = await Tool.findById(req.params.id);
   if (!tool) return next(new ErrorResponse('Outil non trouvé', 404));
 
+  // Un prêt en cours référencerait un outil disparu : l'emprunteur ne pourrait plus rien retourner
+  const activeLoans = await Loan.countDocuments({ tool: tool._id, status: LOAN_STATUS.BORROWED });
+  if (activeLoans > 0) {
+    return next(new ErrorResponse(`Impossible de supprimer cet outil : ${activeLoans} emprunt(s) en cours, à retourner d'abord`, 409));
+  }
+
   await Tool.findByIdAndDelete(req.params.id);
+  // Les signalements n'ont plus d'objet ; l'historique des prêts rendus est conservé
+  await ToolReport.deleteMany({ tool: tool._id });
   res.status(200).json({ success: true, message: 'Outil supprimé avec succès', data: {} });
 });
 
@@ -214,10 +231,10 @@ exports.exportInventoryCSV = asyncHandler(async (req, res, next) => {
   const header = 'Nom;Description;Tags;RFID;Stock total;Empruntés;Disponibles;Statut;Créé le\n';
   const rows = tools
     .map((t) => {
-      const nom         = sanitizeCSVField(t.name || '');
-      const description = sanitizeCSVField(t.description || '').replace(/\n/g, ' ');
-      const tagsStr     = (t.tags || []).join(', ');
-      const rfid        = t.rfid || '';
+      const nom         = sanitizeCSVField(t.name);
+      const description = sanitizeCSVField(t.description);
+      const tagsStr     = sanitizeCSVField((t.tags || []).join(', '));
+      const rfid        = sanitizeCSVField(t.rfid);
       const quantite    = t.quantity ?? 0;
       const empruntes   = t.borrowedCount ?? 0;
       const disponibles = Math.max(0, quantite - empruntes);
@@ -330,12 +347,13 @@ exports.returnTool = asyncHandler(async (req, res, next) => {
 
 // GET /api/tools/loans/history
 exports.getLoanHistory = asyncHandler(async (req, res, next) => {
-  const { status, limit = 100 } = req.query;
+  const status = queryString(req.query.status, 'status');
+  const { limit } = parsePagination(req.query, { defaultLimit: DEFAULT_LOAN_HISTORY_SIZE, maxLimit: 500 });
   const query = status ? { status } : {};
 
   const loans = await Loan.find(query)
     .sort({ createdAt: -1 })
-    .limit(parseInt(limit, 10))
+    .limit(limit)
     .populate('tool', 'name rfid')
     .populate('user', 'name email')
     .lean();
