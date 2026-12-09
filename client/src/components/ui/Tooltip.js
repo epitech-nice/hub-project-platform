@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useId } from 'react';
+import { useState, useRef, useCallback, useEffect, useId } from 'react';
 import { cn } from '../../lib/cn';
 
 const PLACEMENT_CLASSES = {
@@ -19,7 +19,10 @@ export default function Tooltip({
   const timerRef = useRef(null);
   const id = useId();
 
+  // Survol puis focus (un clic fait les deux) : un seul minuteur doit rester armé, sinon celui qui
+  // n'est plus référencé survit au départ de la souris et fait réapparaître l'infobulle
   const show = useCallback(() => {
+    clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setVisible(true), delay);
   }, [delay]);
 
@@ -27,6 +30,8 @@ export default function Tooltip({
     clearTimeout(timerRef.current);
     setVisible(false);
   }, []);
+
+  useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const pos = PLACEMENT_CLASSES[placement] ?? PLACEMENT_CLASSES.top;
 
