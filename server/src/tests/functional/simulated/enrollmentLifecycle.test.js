@@ -288,6 +288,86 @@ describe('admin reading of the enrollments', () => {
     expect(approved.body.total).toBe(1);
   });
 
+  describe('search and limits (an admin must be able to find any student)', () => {
+    const seed = async () => {
+      const admin = await createAdmin();
+      const p1 = await makeProject(admin, { title: 'epiKodi' });
+      const p2 = await makeProject(admin, { title: 'epiTrello' });
+      const alice = await createUser({ name: 'Alice Martin', email: 'alice.martin@epitech.eu' });
+      const bob = await createUser({ name: 'Bob (Dupont)', email: 'bob@epitech.eu' });
+      const old = await makeEnrollment(alice, p1, { submittedAt: new Date('2026-01-01') });
+      for (let i = 0; i < 25; i += 1) {
+        const s = await createUser();
+        await makeEnrollment(s, p2, { submittedAt: new Date(`2026-03-${String((i % 28) + 1).padStart(2, '0')}`) });
+      }
+      await makeEnrollment(bob, p2, { submittedAt: new Date('2026-02-01'), status: 'approved' });
+      return { admin, old };
+    };
+
+    it('finds by name an enrollment that is far beyond the first page', async () => {
+      const { admin, old } = await seed();
+
+      const res = await request(app).get('/api/simulated/enrollments?search=alice').set(authHeader(admin));
+
+      expect(res.body.total).toBe(1);
+      expect(res.body.data[0]._id).toBe(String(old._id));
+    });
+
+    it.each([
+      ['email', 'alice.martin@'],
+      ['project title', 'epikodi'],
+      ['name, case-insensitively', 'ALICE MARTIN'],
+    ])('searches by %s', async (_label, search) => {
+      const { admin } = await seed();
+
+      const res = await request(app).get('/api/simulated/enrollments').query({ search }).set(authHeader(admin));
+
+      expect(res.body.total).toBe(1);
+    });
+
+    it('treats the search as text, not as a regular expression', async () => {
+      const { admin } = await seed();
+
+      const literal = await request(app).get('/api/simulated/enrollments').query({ search: '(Dupont)' }).set(authHeader(admin));
+      const wildcard = await request(app).get('/api/simulated/enrollments').query({ search: '.*' }).set(authHeader(admin));
+
+      expect(literal.body.total).toBe(1);
+      expect(wildcard.body.total).toBe(0);
+    });
+
+    it('combines search and status, and refuses a non-string search', async () => {
+      const { admin } = await seed();
+
+      const both = await request(app).get('/api/simulated/enrollments?search=bob&status=approved').set(authHeader(admin));
+      const mismatch = await request(app).get('/api/simulated/enrollments?search=bob&status=pending').set(authHeader(admin));
+      const object = await request(app).get('/api/simulated/enrollments?search[$ne]=x').set(authHeader(admin));
+
+      expect(both.body.total).toBe(1);
+      expect(mismatch.body.total).toBe(0);
+      expect(object.status).toBe(400);
+    });
+
+    it('caps the page size at 200 and falls back on nonsense values', async () => {
+      const { admin } = await seed();
+
+      const big = await request(app).get('/api/simulated/enrollments?limit=100000').set(authHeader(admin));
+      const junk = await request(app).get('/api/simulated/enrollments?limit=abc&page=-4').set(authHeader(admin));
+
+      expect(big.body.count).toBe(27);
+      expect(big.body.totalPages).toBe(1);
+      expect(junk.status).toBe(200);
+      expect(junk.body).toMatchObject({ page: 1, count: 20 });
+    });
+
+    it('reports the number of pending enrollments across all pages', async () => {
+      const { admin } = await seed();
+
+      const res = await request(app).get('/api/simulated/enrollments?status=approved').set(authHeader(admin));
+
+      expect(res.body.pendingCount).toBe(26);
+    });
+  });
+
   it('gets one enrollment, answers 404 for an unknown or malformed id, and refuses a student', async () => {
     const admin = await createAdmin();
     const student = await createUser();
