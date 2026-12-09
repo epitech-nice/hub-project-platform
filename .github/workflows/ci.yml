@@ -29,7 +29,8 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       # Les tests sont autonomes : base MongoDB en mémoire, variables d'environnement posées par src/tests/setup.js
-      - run: npm test
+      # Même suite que npm test, avec la couverture : la CI échoue si elle passe sous le plancher de jest.config.js
+      - run: npm run test:coverage
 
   client-build:
     name: Build client
