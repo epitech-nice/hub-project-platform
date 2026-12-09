@@ -118,6 +118,11 @@ exports.sendStatusChangeEmail = async (item, newStatus, isWorkshop = false, isSi
         statusMessage = `Le statut de votre ${isSimulated ? 'cycle Simulated' : isWorkshop ? 'workshop' : 'projet'} a été mis à jour`;
     }
     
+    // Page du Hub vers laquelle pointe l'email (même cible dans les versions HTML et texte)
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const detailsPath = isSimulated ? 'simulated' : isWorkshop ? 'workshops/dashboard' : 'dashboard';
+    const detailsUrl = `${frontendUrl}/${detailsPath}`;
+
     // Adresse physique pour conformité légale
     const physicalAddress = `
       <tr>
@@ -210,7 +215,7 @@ exports.sendStatusChangeEmail = async (item, newStatus, isWorkshop = false, isSi
                 <h2 style="margin-top: 0; color: #444; border-bottom: 1px solid #eee; padding-bottom: 10px;">Détails du ${isSimulated ? 'cycle Simulated' : isWorkshop ? 'workshop' : 'projet'}</h2>
                 ${itemSpecificDetails}
                 <p style="margin-top: 25px;">
-                  <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/${isWorkshop ? 'workshops/' : ''}dashboard" style="display: inline-block; padding: 10px 20px; background-color: #2196F3; color: white; text-decoration: none; border-radius: 4px; font-weight: bold;">
+                  <a href="${detailsUrl}" style="display: inline-block; padding: 10px 20px; background-color: #2196F3; color: white; text-decoration: none; border-radius: 4px; font-weight: bold;">
                     Voir les détails
                   </a>
                 </p>
@@ -265,7 +270,7 @@ ${newStatus === 'approved' && item.credits !== null ? `- Crédits obtenus: ${ite
 - Nombre d'étudiant(s): ${item.studentCount}
 - Nombre de crédit(s) : ${item.credits || 'Non défini'}`}
 
-Pour voir les détails, visitez: ${process.env.FRONTEND_URL || 'http://localhost:3000'}/${isSimulated ? 'simulated' : isWorkshop ? 'workshops/dashboard' : 'dashboard'}
+Pour voir les détails, visitez: ${detailsUrl}
 
 ---
 Cet email vous a été envoyé car vous êtes impliqué dans ce ${isSimulated ? 'projet Simulated' : isWorkshop ? 'workshop' : 'projet'}.

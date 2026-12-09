@@ -85,7 +85,7 @@ describe('POST /api/workshops', () => {
       .send(validBody({ links }));
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/obligatoires/);
+    expect(res.body.message).toMatch(/GitHub|présentation/);
     expect(await Workshop.countDocuments()).toBe(0);
   });
 
@@ -101,7 +101,7 @@ describe('POST /api/workshops', () => {
       .send(validBody({ links: { github, presentation: SLIDES } }));
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/format/);
+    expect(res.body.message).toMatch(/format/);
   });
 
   it('rejects a body missing a required model field → 400', async () => {

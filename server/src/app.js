@@ -150,21 +150,17 @@ app.use(mongoSanitize());
  * @returns {Promise<boolean>} - True si l'utilisateur est propriétaire, false sinon
  */
 async function checkIfUserIsAppOwner(accessToken, userEmail) {
-  try {    
-    // Liste des emails des propriétaires (peut être stockée en env var)
-    const ownerEmails = process.env.APP_OWNER_EMAILS 
-      ? process.env.APP_OWNER_EMAILS.split(',') 
-      : [];
-    
-    if (ownerEmails.includes(userEmail)) {
-      console.log(`Utilisateur ${userEmail} reconnu comme propriétaire par liste d'emails`);
-      return true;
-    }
-    
-  } catch (error) {
-    console.error('Erreur lors de la vérification du statut de propriétaire:', error);
-    return false;
+  // Liste des emails des propriétaires (env var), sans tenir compte des espaces ni de la casse
+  const ownerEmails = (process.env.APP_OWNER_EMAILS || '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+
+  const isOwner = ownerEmails.includes(String(userEmail || '').trim().toLowerCase());
+  if (isOwner) {
+    console.log(`Utilisateur ${userEmail} reconnu comme propriétaire par liste d'emails`);
   }
+  return isOwner;
 }
 
 // Configuration de Passport pour Microsoft OAuth

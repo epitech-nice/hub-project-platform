@@ -261,7 +261,15 @@ describe('POST /api/simulated/cycles/import', () => {
     const res = await request(app)
       .post('/api/simulated/cycles/import')
       .set(authHeader(admin))
-      .send({ cycles: [validBody({ name: 'Un' }), validBody({ name: 'Deux', startDate: '2026-10-02', isDoubleCycle: 'true' })] });
+      .send({ cycles: [validBody({ name: 'Un' }), validBody({
+        name: 'Deux',
+        startDate: '2026-10-02',
+        firstSubmissionDeadline: '2026-10-07',
+        firstDefenseDate: '2026-10-16',
+        secondSubmissionDeadline: '2026-10-21',
+        secondDefenseDate: '2026-10-30',
+        isDoubleCycle: 'true',
+      })] });
 
     expect(res.status).toBe(201);
     expect(res.body.count).toBe(2);
